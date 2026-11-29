@@ -8,16 +8,21 @@ import XCTest
 
 @MainActor
 final class NudgeReplyTests: XCTestCase {
-    private var mockRepo: MockNotificationRepository!
+    private var mockRepo: GatedNotificationRepository!
     private var sut: NotificationViewModel!
     private var scheduleVM: MyScheduleViewModel!
     private var friendsVM: FriendsViewModel!
     private var rootVM: RootViewModel!
     private var updateSpy: UpdateSpy!
+    private var playedHaptics: [HapticManager.Signature] = []
 
     override func setUp() {
         super.setUp()
-        mockRepo = MockNotificationRepository()
+        playedHaptics = []
+        HapticManager.observer = { [weak self] signature in
+            self?.playedHaptics.append(signature)
+        }
+        mockRepo = GatedNotificationRepository()
         sut = NotificationViewModel(repository: mockRepo, observesSceneLifecycle: false)
         trackForMemoryLeaks(sut)
 
@@ -30,6 +35,7 @@ final class NudgeReplyTests: XCTestCase {
     }
 
     override func tearDown() {
+        HapticManager.observer = nil
         sut.stopListening()
         sut = nil
         mockRepo = nil
@@ -155,6 +161,107 @@ final class NudgeReplyTests: XCTestCase {
         )
     }
 
+    // MARK: - Optimistic reply
+
+    func test_replyToNudge_showsChoiceWhileDeliveryIsInFlight() async {
+        let note = await seedNudge()
+        mockRepo.holdsReplies = true
+
+        let reply = Task { await sut.replyToNudge(note, response: .maybe) }
+        await waitUntil("the reply reaches the repository") { self.mockRepo.isHoldingReply }
+
+        XCTAssertEqual(sut.displayedNudgeResponse(for: note), .maybe)
+        XCTAssertTrue(sut.isNudgeReplyPending(note))
+        XCTAssertNil(sut.notifications.first?.nudgeResponse, "Stored reply waits for the write")
+        XCTAssertTrue(mockRepo.sentReplies.isEmpty)
+
+        mockRepo.releaseReply()
+        await reply.value
+
+        XCTAssertEqual(sut.notifications.first?.nudgeResponse, AppNotification.NudgeResponse.maybe.rawValue)
+        XCTAssertEqual(sut.displayedNudgeResponse(for: sut.notifications[0]), .maybe)
+        XCTAssertFalse(sut.isNudgeReplyPending(note))
+    }
+
+    func test_replyToNudge_ignoresSecondTapWhileDeliveryIsInFlight() async {
+        let note = await seedNudge()
+        mockRepo.holdsReplies = true
+
+        let reply = Task { await sut.replyToNudge(note, response: .imIn) }
+        await waitUntil("the reply reaches the repository") { self.mockRepo.isHoldingReply }
+
+        await sut.replyToNudge(note, response: .busy)
+        XCTAssertEqual(sut.displayedNudgeResponse(for: note), .imIn, "First choice stays on the row")
+
+        mockRepo.releaseReply()
+        await reply.value
+
+        XCTAssertEqual(mockRepo.sentReplies.map(\.response), [.imIn])
+    }
+
+    func test_replyToNudge_failure_rollsBackChoice() async {
+        mockRepo.senderDisplayName = ""
+        let note = await seedNudge()
+
+        await sut.replyToNudge(note, response: .imIn)
+
+        XCTAssertNil(sut.displayedNudgeResponse(for: note), "Row offers the reply buttons again")
+        XCTAssertFalse(sut.isNudgeReplyPending(note))
+        XCTAssertNil(sut.notifications.first?.nudgeResponse)
+        XCTAssertEqual(sut.errorMessage, "Couldn't send reply. Try again.")
+    }
+
+    func test_replyToNudge_playsChosenThenConfirmedHaptics() async {
+        let note = await seedNudge()
+
+        await sut.replyToNudge(note, response: .imIn)
+
+        XCTAssertEqual(playedHaptics, [.replyChosen(.imIn), .replyConfirmed(.imIn)])
+    }
+
+    func test_replyToNudge_failure_playsChosenThenFailedHaptics() async {
+        mockRepo.senderDisplayName = ""
+        let note = await seedNudge()
+
+        await sut.replyToNudge(note, response: .busy)
+
+        XCTAssertEqual(playedHaptics, [.replyChosen(.busy), .replyFailed])
+    }
+
+    func test_displayedNudgeResponse_readsStoredReply() {
+        var note = makeNudge()
+        note.nudgeResponse = AppNotification.NudgeResponse.busy.rawValue
+
+        XCTAssertEqual(sut.displayedNudgeResponse(for: note), .busy)
+        XCTAssertFalse(sut.isNudgeReplyPending(note))
+    }
+
+    // MARK: - Helpers
+
+    /// Lets the listener started in `init` deliver its (empty) first snapshot before seeding.
+    /// Otherwise that snapshot lands on the first suspension inside the test and replaces
+    /// `notifications` while the reply is in flight.
+    private func seedNudge() async -> AppNotification {
+        await drainPendingTasks()
+        let note = makeNudge()
+        mockRepo.mockNotifications = [note]
+        sut.notifications = [note]
+        return note
+    }
+
+    private func makeNudge() -> AppNotification {
+        var note = AppNotification(
+            recipientId: "me",
+            senderId: "friend1",
+            senderName: "Alex",
+            type: .nudge,
+            date: Date(),
+            targetDateString: AppNotification.dateString(from: scheduleVM.weeklySchedule[0].date)
+        )
+        note.id = "nudge-1"
+        return note
+    }
+
     private final class UpdateSpy: UpdateMyStatusUseCaseProtocol {
         var executeCallCount = 0
         var executedDay: DayAvailability?
@@ -163,5 +270,33 @@ final class NudgeReplyTests: XCTestCase {
             executeCallCount += 1
             executedDay = day
         }
+    }
+}
+
+/// Holds `sendNudgeReply` open on demand so a test can look at the view model mid-flight.
+@MainActor
+private final class GatedNotificationRepository: MockNotificationRepository {
+    var holdsReplies = false
+    private(set) var isHoldingReply = false
+    private var release: CheckedContinuation<Void, Never>?
+
+    nonisolated deinit {}
+
+    override func sendNudgeReply(
+        to userId: String,
+        targetDateString: String?,
+        response: AppNotification.NudgeResponse
+    ) async throws {
+        if holdsReplies {
+            isHoldingReply = true
+            await withCheckedContinuation { release = $0 }
+            isHoldingReply = false
+        }
+        try await super.sendNudgeReply(to: userId, targetDateString: targetDateString, response: response)
+    }
+
+    func releaseReply() {
+        release?.resume()
+        release = nil
     }
 }

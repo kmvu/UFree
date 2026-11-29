@@ -165,30 +165,43 @@ struct NotificationRow: View {
                     .foregroundStyle(.green)
             }
 
-            if note.type == .nudge && !note.hasResponded {
+            if note.type == .nudge {
+                nudgeReplyArea
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    /// One tap answers the nudge. The row swaps its buttons for the stamp straight away;
+    /// the view model keeps the choice on screen while the reply is delivered.
+    @ViewBuilder
+    private var nudgeReplyArea: some View {
+        let displayed = viewModel.displayedNudgeResponse(for: note)
+        Group {
+            if let displayed {
+                NudgeReplyStamp(response: displayed)
+                    .transition(.scale(scale: 0.8, anchor: .leading).combined(with: .opacity))
+            } else {
                 HStack(spacing: 8) {
                     ForEach(AppNotification.NudgeResponse.allCases, id: \.rawValue) { response in
-                        Button(response.displayLabel) {
+                        Button {
                             Task { await viewModel.replyToNudge(note, response: response) }
+                        } label: {
+                            Text(response.displayLabel)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                                // 24 + the style's vertical padding = a 44-point tap target.
+                                .frame(maxWidth: .infinity, minHeight: 24)
                         }
-                        .ufreeCompactButton(
-                            prominent: response == .imIn,
-                            tint: response == .imIn ? .green : (response == .busy ? .red : .orange)
-                        )
+                        .ufreeCompactButton(prominent: response == .imIn, tint: response.tint)
                         .disabled(viewModel.hasActiveNotificationAction)
                         .accessibilityIdentifier("notifications.reply.\(response.rawValue)")
                     }
                 }
-            }
-
-            if note.type == .nudge, let responded = note.nudgeResponse,
-               let response = AppNotification.NudgeResponse(rawValue: responded) {
-                Text("You replied: \(response.displayLabel)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                .transition(.opacity)
             }
         }
-        .padding(.vertical, 4)
+        .ufreeAnimation(UFreeMotion.bouncy, value: displayed)
     }
 
     private var iconName: String {
@@ -217,6 +230,30 @@ struct NotificationRow: View {
 
     var message: String {
         note.inboxMessage
+    }
+}
+
+/// The answer stamped on a nudge row once the user has replied.
+private struct NudgeReplyStamp: View {
+    let response: AppNotification.NudgeResponse
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: response.symbolName)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(width: 20, height: 20)
+                .background(response.tint, in: Circle())
+                .accessibilityHidden(true)
+
+            Text("You replied: \(response.displayLabel)")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.primary)
+        }
+        .padding(.leading, 6)
+        .padding(.trailing, 12)
+        .padding(.vertical, 6)
+        .background(response.tint.opacity(0.14), in: Capsule())
     }
 }
 

@@ -45,8 +45,10 @@ struct StatusBannerView: View {
             if viewModel.isExpanded {
                 expandedView
                     .allowsHitTesting(viewModel.isExpanded)
+                    .transition(drawerTransition)
             } else {
                 collapsedView
+                    .transition(drawerTransition)
             }
         }
         .background(
@@ -55,18 +57,45 @@ struct StatusBannerView: View {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
-            .animation(.easeOut(duration: 0.5), value: viewModel.currentStatus)
+            .ufreeAnimation(.easeOut(duration: 0.5), value: viewModel.currentStatus)
         )
-        .cornerRadius(24)
-        .overlay(
-            RoundedRectangle(cornerRadius: 24)
-                .stroke(Color.black.opacity(0.1), lineWidth: 1)
-        )
-        .shadow(color: Color.black.opacity(0.1), radius: 10, x: 0, y: 5)
+        .clipShape(bannerShape)
+        // Lit top edge fading out toward the bottom, so the card reads as a raised pane.
+        .overlay {
+            bannerShape.strokeBorder(
+                LinearGradient(
+                    colors: [.white.opacity(0.45), .white.opacity(0.08)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ),
+                lineWidth: 1
+            )
+        }
+        // The glow takes the status colour, so the card lifts off the page instead of
+        // sitting on a grey shadow. Drawn as its own layer so only it follows the colour fade.
+        .background {
+            bannerShape
+                .fill(glowColor.opacity(0.45))
+                .blur(radius: 14)
+                .offset(y: 8)
+                .ufreeAnimation(.easeOut(duration: 0.5), value: viewModel.currentStatus)
+        }
         .accessibilityIdentifier("schedule.banner")
         .onAppear {
             viewModel.configure(with: scheduleViewModel)
         }
+    }
+
+    private var bannerShape: RoundedRectangle {
+        UFreeRadius.shape(UFreeRadius.card)
+    }
+
+    private var glowColor: Color {
+        viewModel.currentStatus.gradientColors.last ?? .black
+    }
+
+    private var drawerTransition: AnyTransition {
+        .opacity.combined(with: .scale(scale: 0.97, anchor: .top))
     }
 
     private var collapsedView: some View {
@@ -113,7 +142,7 @@ struct StatusBannerView: View {
             .frame(height: collapsedHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(NoInteractionButtonStyle())
+        .ufreePressable(scale: 0.98)
     }
 
     private var expandedView: some View {
@@ -205,8 +234,9 @@ struct StatusBannerView: View {
             }
             .frame(width: expands ? nil : 64)
             .frame(maxWidth: expands ? .infinity : nil)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(NoInteractionButtonStyle())
+        .ufreePressable(scale: 0.9)
     }
 
     private func dateString(for date: Date) -> String {

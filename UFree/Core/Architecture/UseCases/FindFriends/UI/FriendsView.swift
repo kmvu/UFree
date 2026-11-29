@@ -10,8 +10,27 @@ import SwiftUI
 public struct FriendsView: View {
     @StateObject private var viewModel: FriendsViewModel
     @ObservedObject var rootViewModel: RootViewModel
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @FocusState private var isSearchFocused: Bool
     @State private var friendPendingRemoval: UserProfile?
+    @State private var containerWidth: CGFloat?
+
+    /// Two columns once the screen is wide enough: my code and invite link stay on the
+    /// leading side while requests, friends, and search scroll beside them.
+    private var isTwoColumn: Bool {
+        AdaptiveWidthClass.resolve(
+            width: containerWidth,
+            horizontalSizeClass: horizontalSizeClass
+        ) == .expanded
+    }
+
+    /// Changes whenever a row is added or removed, so the lists animate as one.
+    private var listFingerprint: [String] {
+        viewModel.incomingRequests.compactMap(\.id)
+            + viewModel.friends.compactMap(\.id)
+            + viewModel.discoveredUsers.compactMap(\.id)
+            + [viewModel.searchResult?.id ?? ""]
+    }
 
     public init(friendRepository: FriendRepositoryProtocol, rootViewModel: RootViewModel) {
         self.init(viewModel: FriendsViewModel(friendRepository: friendRepository), rootViewModel: rootViewModel)
@@ -27,13 +46,23 @@ public struct FriendsView: View {
     public var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(spacing: 24) {
-                    if let userId = rootViewModel.currentUser?.id {
-                        DiscoveryCardView(viewModel: viewModel, userId: userId)
-                            .adaptiveContentWidth()
+                // `AnyLayout` keeps the QR card's identity when the columns change.
+                let layout = isTwoColumn
+                    ? AnyLayout(HStackLayout(alignment: .top, spacing: 24))
+                    : AnyLayout(VStackLayout(spacing: 24))
 
-                        shareInviteLinkButton(userId: userId)
-                            .adaptiveContentWidth()
+                layout {
+                    if let userId = rootViewModel.currentUser?.id {
+                        VStack(spacing: 24) {
+                            DiscoveryCardView(viewModel: viewModel, userId: userId)
+
+                            shareInviteLinkButton(userId: userId)
+                        }
+                        .frame(
+                            maxWidth: isTwoColumn
+                                ? AdaptiveLayout.leadingColumnWidth
+                                : AdaptiveLayout.readableContentMaxWidth
+                        )
                     }
 
                     VStack(spacing: 12) {
@@ -42,11 +71,14 @@ public struct FriendsView: View {
                         suggestedFromContactsSection
                             .id("bottomOfPage")
                     }
-                    .adaptiveContentWidth()
+                    .frame(maxWidth: AdaptiveLayout.readableContentMaxWidth)
+                    .ufreeAnimation(UFreeMotion.fluid, value: listFingerprint)
                 }
                 .padding()
                 .frame(maxWidth: .infinity)
             }
+            .readContainerWidth($containerWidth)
+            .ufreePageBackground()
             .onChange(of: isSearchFocused) { _, focused in
                 if focused {
                     // Small delay to allow keyboard to begin appearing and ScrollView to adjust
@@ -172,10 +204,10 @@ public struct FriendsView: View {
                 )
             )
             .foregroundColor(.white)
-            .cornerRadius(24)
+            .clipShape(UFreeRadius.shape(UFreeRadius.card))
             .shadow(color: Color.accentColor.opacity(0.3), radius: 10, x: 0, y: 5)
         }
-        .buttonStyle(InteractiveButtonStyle())
+        .ufreePressable(scale: 0.97)
         .simultaneousGesture(TapGesture().onEnded {
             HapticManager.medium()
         })
@@ -188,7 +220,7 @@ public struct FriendsView: View {
                 Text("Friend Requests")
                     .font(.subheadline).bold()
                     .foregroundStyle(.secondary)
-                    .padding(.horizontal)
+                    .padding(.horizontal, 4)
                 
                 ForEach(viewModel.incomingRequests) { request in
                     HStack(spacing: 12) {
@@ -233,7 +265,10 @@ public struct FriendsView: View {
                             .disabled(viewModel.hasActiveRequestAction)
                         }
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 10)
+                    .padding(.horizontal, 12)
+                    .ufreeCard()
+                    .transition(.scale(scale: 0.96).combined(with: .opacity))
                 }
             }
         }
@@ -246,11 +281,10 @@ public struct FriendsView: View {
                 Text("My Trusted Circle")
                     .font(.subheadline).bold()
                     .foregroundStyle(.secondary)
-                    .padding(.horizontal)
+                    .padding(.horizontal, 4)
                 
                 ForEach(viewModel.friends) { friend in
                     friendRow(for: friend, isDiscovered: false)
-                        .padding(.horizontal)
                 }
             }
         }
@@ -262,7 +296,7 @@ public struct FriendsView: View {
             Text("Suggested from Contacts")
                 .font(.subheadline).bold()
                 .foregroundStyle(.secondary)
-                .padding(.horizontal)
+                .padding(.horizontal, 4)
                 .padding(.top, 12)
             
             VStack(spacing: 8) {
@@ -307,8 +341,7 @@ public struct FriendsView: View {
                 .id("searchField")
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .background(Color(uiColor: .secondarySystemBackground))
-                .cornerRadius(16)
+                .ufreeCard()
                 
                 // Search result or empty state button
                 if let result = viewModel.searchResult {
@@ -335,7 +368,6 @@ public struct FriendsView: View {
                     .multilineTextAlignment(.center)
                     .padding(.top, 4)
             }
-            .padding(.horizontal)
         }
     }
 
@@ -387,7 +419,10 @@ public struct FriendsView: View {
                 removeFriendButton(for: user)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
+        .ufreeCard()
+        .transition(.scale(scale: 0.96).combined(with: .opacity))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("friends.friend.\(user.id ?? "")")
     }

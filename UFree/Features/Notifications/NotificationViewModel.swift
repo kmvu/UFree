@@ -20,6 +20,9 @@ public class NotificationViewModel: ObservableObject {
     @Published public var isProcessing: Bool = false
     /// Which inbox row is running Accept / nudge reply; avoids spinning every action button at once.
     @Published public private(set) var processingNotificationKey: String?
+    /// Nudge replies the user just tapped, keyed by notification. The row shows the choice
+    /// from here while the write is in flight; the entry is dropped once it lands or fails.
+    @Published public private(set) var pendingNudgeReplies: [String: AppNotification.NudgeResponse] = [:]
     @Published public var errorMessage: String?
     @Published public var showNotificationCenter = false
     @Published public var incomingBanner: AppNotification?
@@ -200,6 +203,19 @@ public class NotificationViewModel: ObservableObject {
 
     var hasActiveNotificationAction: Bool {
         processingNotificationKey != nil
+    }
+
+    /// The reply a nudge row should show: the choice in flight first, then the stored one.
+    func displayedNudgeResponse(for note: AppNotification) -> AppNotification.NudgeResponse? {
+        if let pending = pendingNudgeReplies[notificationKey(note)] {
+            return pending
+        }
+        return note.nudgeResponse.flatMap(AppNotification.NudgeResponse.init(rawValue:))
+    }
+
+    /// True while a tapped reply is still being delivered.
+    func isNudgeReplyPending(_ note: AppNotification) -> Bool {
+        pendingNudgeReplies[notificationKey(note)] != nil
     }
 
     private func mergeHandledFriendRequests(into notes: [AppNotification]) -> [AppNotification] {
@@ -433,7 +449,14 @@ public class NotificationViewModel: ObservableObject {
         guard processingNotificationKey == nil else { return }
         let key = notificationKey(note)
         processingNotificationKey = key
-        defer { processingNotificationKey = nil }
+        // Optimistic: the row shows the choice and the tap is felt before the network answers.
+        // Delivery order below is unchanged; a failure drops the overlay and the buttons return.
+        pendingNudgeReplies[key] = response
+        HapticManager.play(.replyChosen(response))
+        defer {
+            pendingNudgeReplies[key] = nil
+            processingNotificationKey = nil
+        }
 
         do {
             try await repository.sendNudgeReply(
@@ -461,10 +484,10 @@ public class NotificationViewModel: ObservableObject {
                 dayKey: dayKey,
                 response: response
             )
-            HapticManager.success()
+            HapticManager.play(.replyConfirmed(response))
         } catch {
             errorMessage = "Couldn't send reply. Try again."
-            HapticManager.warning()
+            HapticManager.play(.replyFailed)
         }
     }
 

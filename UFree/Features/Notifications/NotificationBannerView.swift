@@ -53,14 +53,10 @@ struct NotificationBannerView: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.06))
-            }
-            .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+            .contentShape(UFreeRadius.shape(UFreeRadius.panel))
+            .ufreeGlass(cornerRadius: UFreeRadius.panel, interactive: true)
         }
-        .buttonStyle(.plain)
+        .ufreePressable(scale: 0.98)
         .accessibilityHint("Opens notifications")
     }
 

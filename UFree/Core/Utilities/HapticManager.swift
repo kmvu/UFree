@@ -5,10 +5,36 @@
 //  Created by Khang Vu on 07/01/26.
 //
 
+import Foundation
 #if canImport(UIKit)
 import UIKit
+#endif
 
 struct HapticManager {
+    /// Named feedback for the moments that carry meaning in the nudge loop, so each one
+    /// feels different in the hand. Generic taps keep using `light()` / `medium()` / etc.
+    enum Signature: Equatable {
+        /// The instant a reply button is tapped, before anything is sent.
+        case replyChosen(AppNotification.NudgeResponse)
+        /// The reply reached the friend.
+        case replyConfirmed(AppNotification.NudgeResponse)
+        /// The reply could not be sent and the row went back to its buttons.
+        case replyFailed
+        /// A day just became free for both of you.
+        case mutualFree
+    }
+
+    /// Reports every signature that is played. Tests use it to check the sequence.
+    static var observer: ((Signature) -> Void)?
+
+    static func play(_ signature: Signature) {
+        observer?(signature)
+        perform(signature)
+    }
+}
+
+#if canImport(UIKit)
+extension HapticManager {
     /// Light impact feedback (selection, subtle interactions)
     static func light() {
         let feedback = UIImpactFeedbackGenerator(style: .light)
@@ -50,9 +76,40 @@ struct HapticManager {
         let feedback = UISelectionFeedbackGenerator()
         feedback.selectionChanged()
     }
+
+    private static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle, intensity: CGFloat) {
+        let feedback = UIImpactFeedbackGenerator(style: style)
+        feedback.impactOccurred(intensity: intensity)
+    }
+
+    private static func perform(_ signature: Signature) {
+        switch signature {
+        case .replyChosen(.imIn):
+            impact(.rigid, intensity: 1.0)
+        case .replyChosen(.maybe):
+            impact(.soft, intensity: 0.8)
+        case .replyChosen(.busy):
+            impact(.light, intensity: 0.7)
+        case .replyConfirmed(.imIn):
+            success()
+        case .replyConfirmed(.maybe):
+            selection()
+        case .replyConfirmed(.busy):
+            impact(.soft, intensity: 0.5)
+        case .replyFailed:
+            warning()
+        case .mutualFree:
+            // Two beats: a firm tap, then the success chime.
+            impact(.medium, intensity: 1.0)
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(140))
+                success()
+            }
+        }
+    }
 }
 #else
-struct HapticManager {
+extension HapticManager {
     static func light() {}
     static func medium() {}
     static func heavy() {}
@@ -60,5 +117,6 @@ struct HapticManager {
     static func warning() {}
     static func error() {}
     static func selection() {}
+    private static func perform(_ signature: Signature) {}
 }
 #endif

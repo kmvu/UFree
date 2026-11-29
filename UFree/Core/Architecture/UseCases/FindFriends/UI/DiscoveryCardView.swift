@@ -43,9 +43,13 @@ struct DiscoveryCardView: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: cardHeight)
-        .cornerRadius(20)
-        .shadow(color: Color.black.opacity(0.1), radius: 10, x: 0, y: 5)
-        .animation(.easeInOut(duration: 0.4), value: viewModel.showQRScanner)
+        .clipShape(UFreeRadius.shape(UFreeRadius.panel))
+        .overlay {
+            UFreeRadius.shape(UFreeRadius.panel)
+                .strokeBorder(Color.primary.opacity(0.06))
+        }
+        .shadow(color: Color.black.opacity(0.08), radius: 12, x: 0, y: 6)
+        .ufreeAnimation(UFreeMotion.fluid, value: viewModel.showQRScanner)
         .onAppear {
             // Share-first: show My QR by default; scanner is opt-in
             viewModel.showMyQRCard = true
@@ -83,12 +87,12 @@ struct DiscoveryCardView: View {
                 } label: {
                     Text("Show My Code")
                         .font(.subheadline).bold()
-                        .padding(.vertical, 8)
-                        .padding(.horizontal, 16)
-                        .background(.ultraThinMaterial)
-                        .cornerRadius(20)
+                        .padding(.vertical, 10)
+                        .padding(.horizontal, 18)
                         .foregroundColor(.primary)
+                        .ufreeGlass(cornerRadius: 22, interactive: true)
                 }
+                .ufreePressable()
                 .padding(.bottom, 20)
             }
         }
@@ -96,7 +100,7 @@ struct DiscoveryCardView: View {
 
     private var myQRView: some View {
         ZStack {
-            Color(uiColor: .secondarySystemBackground)
+            UFreeSurface.cardBackground
 
             VStack(spacing: 0) {
                 Spacer(minLength: 24)
@@ -108,9 +112,8 @@ struct DiscoveryCardView: View {
                         .scaledToFit()
                         .frame(width: qrSize, height: qrSize)
                         .padding(12)
-                        .background(Color.white)
-                        .cornerRadius(16)
-                        .shadow(color: Color.black.opacity(0.05), radius: 5, x: 0, y: 2)
+                        .background(Color.white, in: UFreeRadius.shape(UFreeRadius.row))
+                        .shadow(color: Color.black.opacity(0.08), radius: 8, x: 0, y: 3)
                 }
 
                 Text("Your UFree Handshake")
@@ -133,10 +136,10 @@ struct DiscoveryCardView: View {
                         .accessibilityIdentifier("friends.qr.scan")
                             .padding(.vertical, 10)
                             .padding(.horizontal, 24)
-                            .background(.ultraThinMaterial)
-                            .cornerRadius(20)
                             .foregroundColor(.primary)
+                            .ufreeGlass(cornerRadius: 22, interactive: true)
                     }
+                    .ufreePressable()
                 } else {
                     Text("Share your code — camera scanning isn’t available here.")
                         .font(.caption)

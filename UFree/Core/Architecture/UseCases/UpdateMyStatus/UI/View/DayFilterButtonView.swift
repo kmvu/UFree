@@ -17,6 +17,17 @@ struct DayFilterButtonView: View {
     var expandsHorizontally: Bool = false
     let action: () -> Void
 
+    /// A day we are both free keeps a green rim even when it is not the selected day.
+    private var showsMutualRing: Bool {
+        isMutualFree && freeCount > 0 && !isSelected
+    }
+
+    private var borderColor: Color {
+        if isSelected { return Color.white.opacity(0.3) }
+        if showsMutualRing { return Color.green.opacity(0.7) }
+        return Color.primary.opacity(0.08)
+    }
+
     var body: some View {
         Button(action: {
             HapticManager.selection()
@@ -42,6 +53,7 @@ struct DayFilterButtonView: View {
                                 .font(.system(size: 8))
                             Text("\(freeCount)")
                                 .font(.system(size: 10, weight: .black))
+                                .contentTransition(.numericText())
                         }
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
@@ -53,6 +65,7 @@ struct DayFilterButtonView: View {
                             Text("Both")
                                 .font(.system(size: 9, weight: .bold))
                                 .foregroundStyle(isSelected ? .white : Color.green)
+                                .transition(.scale(scale: 0.5).combined(with: .opacity))
                         }
                     }
                 } else {
@@ -74,14 +87,22 @@ struct DayFilterButtonView: View {
                     }
                 }
             )
-            .clipShape(RoundedRectangle(cornerRadius: 24))
-            .shadow(color: isSelected ? Color.accentColor.opacity(0.3) : Color.black.opacity(0.05), radius: 8, x: 0, y: 4)
-            .overlay(
-                RoundedRectangle(cornerRadius: 24)
-                    .stroke(isSelected ? Color.clear : Color.gray.opacity(0.2), lineWidth: 1)
+            .clipShape(UFreeRadius.shape(UFreeRadius.card))
+            .shadow(
+                color: isSelected ? Color.accentColor.opacity(0.35) : Color.black.opacity(0.05),
+                radius: isSelected ? 12 : 8,
+                x: 0,
+                y: isSelected ? 6 : 4
             )
+            .overlay {
+                UFreeRadius.shape(UFreeRadius.card)
+                    .strokeBorder(borderColor, lineWidth: showsMutualRing ? 1.5 : 1)
+            }
+            .ufreeAnimation(UFreeMotion.snappy, value: isSelected)
+            .ufreeAnimation(UFreeMotion.bouncy, value: isMutualFree)
+            .ufreeAnimation(UFreeMotion.snappy, value: freeCount)
         }
-        .buttonStyle(NoInteractionButtonStyle())
+        .ufreePressable(scale: 0.94)
         .accessibilityIdentifier("whosFree.day.\(DateFormatter.yyyyMMdd.string(from: date))")
         .accessibilityValue(isMutualFree && freeCount > 0 ? "Both" : "\(freeCount)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])

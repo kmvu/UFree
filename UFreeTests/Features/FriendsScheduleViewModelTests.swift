@@ -846,6 +846,85 @@ final class FriendsScheduleViewModelTests: XCTestCase {
         XCTAssertFalse(sut.isMeFree(on: today, mySchedule: mySchedule))
     }
 
+    // MARK: - Mutual free days
+
+    private func makeFriendDisplay(
+        id: String = "f1",
+        days: [DayAvailability]
+    ) -> FriendsScheduleViewModel.FriendScheduleDisplay {
+        FriendsScheduleViewModel.FriendScheduleDisplay(
+            id: id,
+            displayName: "Alex",
+            userSchedule: UserSchedule(id: id, name: "Alex", avatarURL: nil, weeklyStatus: days)
+        )
+    }
+
+    func test_mutualFreeSnapshot_listsOnlyDaysBothAreFree() {
+        let today = Calendar.current.startOfDay(for: Date())
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: today)!
+        let dayAfter = Calendar.current.date(byAdding: .day, value: 2, to: today)!
+        sut.friendSchedules = [
+            makeFriendDisplay(days: [
+                DayAvailability(date: today, status: .free),
+                DayAvailability(date: tomorrow, status: .free),
+                DayAvailability(date: dayAfter, status: .busy)
+            ])
+        ]
+        let mySchedule = [
+            DayAvailability(date: today, status: .eveningOnly),
+            DayAvailability(date: tomorrow, status: .busy),
+            DayAvailability(date: dayAfter, status: .free)
+        ]
+
+        let snapshot = sut.mutualFreeSnapshot(days: [today, tomorrow, dayAfter], mySchedule: mySchedule)
+
+        XCTAssertTrue(snapshot.hasFriendSchedules)
+        XCTAssertEqual(snapshot.days, [today])
+    }
+
+    func test_mutualFreeSnapshot_noFriends_isEmpty() {
+        let today = Calendar.current.startOfDay(for: Date())
+
+        let snapshot = sut.mutualFreeSnapshot(
+            days: [today],
+            mySchedule: [DayAvailability(date: today, status: .free)]
+        )
+
+        XCTAssertFalse(snapshot.hasFriendSchedules)
+        XCTAssertTrue(snapshot.days.isEmpty)
+    }
+
+    func test_gainedDay_newMutualDay_returnsTrue() {
+        let today = Calendar.current.startOfDay(for: Date())
+        let previous = FriendsScheduleViewModel.MutualFreeSnapshot(hasFriendSchedules: true, days: [])
+        let current = FriendsScheduleViewModel.MutualFreeSnapshot(hasFriendSchedules: true, days: [today])
+
+        XCTAssertTrue(current.gainedDay(comparedTo: previous))
+    }
+
+    func test_gainedDay_firstLoadOfFriends_returnsFalse() {
+        let today = Calendar.current.startOfDay(for: Date())
+        let previous = FriendsScheduleViewModel.MutualFreeSnapshot(hasFriendSchedules: false, days: [])
+        let current = FriendsScheduleViewModel.MutualFreeSnapshot(hasFriendSchedules: true, days: [today])
+
+        XCTAssertFalse(current.gainedDay(comparedTo: previous))
+    }
+
+    func test_gainedDay_sameOrFewerDays_returnsFalse() {
+        let today = Calendar.current.startOfDay(for: Date())
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: today)!
+        let previous = FriendsScheduleViewModel.MutualFreeSnapshot(
+            hasFriendSchedules: true,
+            days: [today, tomorrow]
+        )
+
+        XCTAssertFalse(previous.gainedDay(comparedTo: previous))
+        XCTAssertFalse(
+            FriendsScheduleViewModel.MutualFreeSnapshot(hasFriendSchedules: true, days: [today])
+                .gainedDay(comparedTo: previous)
+        )
+    }
+
     func test_hasUnknownOnlyFriends_allUnknown_returnsTrue() {
         let today = Calendar.current.startOfDay(for: Date())
         let days = (0..<5).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: today) }

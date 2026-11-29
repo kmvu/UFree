@@ -24,8 +24,7 @@ struct CelebrationToastCard: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+        .ufreeGlass(cornerRadius: UFreeRadius.panel)
         .accessibilityIdentifier("celebration.toast")
         .accessibilityAddTraits(.isStaticText)
     }

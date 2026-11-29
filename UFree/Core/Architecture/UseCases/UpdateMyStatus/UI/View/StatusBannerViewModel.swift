@@ -121,12 +121,8 @@ final class StatusBannerViewModel: ObservableObject {
         }
         
         // Close drawer after selection
-        if NSClassFromString("XCTestCase") != nil {
+        UFreeMotion.animate(UFreeMotion.fluid) {
             isExpanded = false
-        } else {
-            withAnimation(.spring()) {
-                isExpanded = false
-            }
         }
 
         scheduler.schedule(delay: 0.3) { [weak self] in
@@ -135,12 +131,8 @@ final class StatusBannerViewModel: ObservableObject {
     }
 
     func toggleExpansion() {
-        if NSClassFromString("XCTestCase") != nil {
+        UFreeMotion.animate(UFreeMotion.fluid) {
             isExpanded.toggle()
-        } else {
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
-                isExpanded.toggle()
-            }
         }
     }
 }

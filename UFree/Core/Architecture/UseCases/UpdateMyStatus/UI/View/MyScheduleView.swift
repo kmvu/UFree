@@ -18,6 +18,17 @@ public struct MyScheduleView: View {
     @State private var isLoaded = true
     @State private var showingSettings = false
     @State private var selectedDayForSheet: DayAvailability?
+    @State private var containerWidth: CGFloat?
+
+    /// Layout follows the width this screen really has, so an iPad split column, a folding
+    /// phone opened flat, and iPhone landscape all land on the layout that fits.
+    private var widthClass: AdaptiveWidthClass {
+        AdaptiveWidthClass.resolve(width: containerWidth, horizontalSizeClass: horizontalSizeClass)
+    }
+
+    private var isAlone: Bool {
+        rootViewModel.friendsScheduleViewModel?.friendSchedules.isEmpty != false
+    }
 
     public init(viewModel: MyScheduleViewModel, rootViewModel: RootViewModel) {
         _viewModel = StateObject(wrappedValue: viewModel)
@@ -31,35 +42,14 @@ public struct MyScheduleView: View {
                 emptyStateSection
             } else {
                 ScrollView {
-                    VStack(spacing: 0) {
-                        // Status Banner (padded) - fades in first (delay 0.1s)
-                        StatusBannerView(scheduleViewModel: viewModel)
-                            .padding()
-
-                        // My Week Carousel - availability editing only
-                        myWeekCarouselSection
-                            .padding(.vertical, 24)
-
-                        // Light invite hint when still alone (first-hangout coach lives on Who's Free)
-                        if rootViewModel.friendsScheduleViewModel?.friendSchedules.isEmpty != false {
-                            Button {
-                                HapticManager.medium()
-                                rootViewModel.activeTab = .friends
-                            } label: {
-                                Label("Invite a friend to plan together", systemImage: "person.badge.plus")
-                                    .frame(maxWidth: .infinity)
-                            }
-                            .ufreeSecondaryButton()
-                            .padding(.horizontal)
-                            .padding(.bottom, 24)
-                        }
-                    }
-                    .adaptiveContentWidth(AdaptiveLayout.scheduleContentMaxWidth)
-                    .opacity(isLoaded ? 1 : 0)
-                    .offset(y: isLoaded ? 0 : 10)
+                    scheduleContent
+                        .opacity(isLoaded ? 1 : 0)
+                        .offset(y: isLoaded ? 0 : 10)
                 }
             }
         }
+        .readContainerWidth($containerWidth)
+        .ufreePageBackground()
         .navigationTitle(navigationTitle)
         .toolbar {
             ToolbarItemGroup(placement: .navigationBarTrailing) {
@@ -164,13 +154,65 @@ public struct MyScheduleView: View {
 
     // MARK: - Sections
 
+    /// One column until the screen is wide enough for two. On a wide screen the status
+    /// banner stays in a fixed leading column and the week fills the rest.
+    ///
+    /// `AnyLayout` keeps the banner's identity across the switch, so rotating or resizing
+    /// the window does not reset an open status drawer.
+    private var scheduleContent: some View {
+        let isTwoColumn = widthClass == .expanded
+        let layout = isTwoColumn
+            ? AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+            : AnyLayout(VStackLayout(spacing: 0))
+
+        return layout {
+            VStack(spacing: 0) {
+                StatusBannerView(scheduleViewModel: viewModel)
+                    .padding()
+
+                if isTwoColumn, isAlone {
+                    inviteHintButton
+                }
+            }
+            .frame(width: isTwoColumn ? AdaptiveLayout.leadingColumnWidth : nil)
+
+            // My Week - availability editing only
+            myWeekCarouselSection
+                .padding(.vertical, isTwoColumn ? 16 : 24)
+
+            // Light invite hint when still alone (first-hangout coach lives on Who's Free)
+            if !isTwoColumn, isAlone {
+                inviteHintButton
+            }
+        }
+        .frame(
+            maxWidth: isTwoColumn
+                ? AdaptiveLayout.twoColumnMaxWidth
+                : (widthClass == .medium ? AdaptiveLayout.scheduleContentMaxWidth : .infinity)
+        )
+        .frame(maxWidth: .infinity)
+    }
+
+    private var inviteHintButton: some View {
+        Button {
+            HapticManager.medium()
+            rootViewModel.activeTab = .friends
+        } label: {
+            Label("Invite a friend to plan together", systemImage: "person.badge.plus")
+                .frame(maxWidth: .infinity)
+        }
+        .ufreeSecondaryButton()
+        .padding(.horizontal)
+        .padding(.bottom, 24)
+    }
+
     private var myWeekCarouselSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("My Week")
                 .font(.headline)
                 .padding(.horizontal)
 
-            if horizontalSizeClass == .regular {
+            if widthClass >= .medium {
                 LazyVGrid(
                     columns: [
                         GridItem(
@@ -189,6 +231,9 @@ public struct MyScheduleView: View {
                     }
                 }
                 .padding(.horizontal)
+                // Same identifier as the carousel: UI tests look the week up by it.
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("schedule.weekCarousel")
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
@@ -197,8 +242,10 @@ public struct MyScheduleView: View {
                         }
                     }
                     .padding(.horizontal)
-                    .padding(.vertical, 8)
+                    // Room for the selected card's shadow, which the scroll view would clip.
+                    .padding(.vertical, 14)
                 }
+                .padding(.vertical, -6)
                 .accessibilityIdentifier("schedule.weekCarousel")
             }
         }
@@ -212,7 +259,7 @@ public struct MyScheduleView: View {
             isSelected: Calendar.current.isDate(day.date, inSameDayAs: viewModel.selectedDate),
             color: day.status.displayColor,
             onTap: {
-                withAnimation(.spring()) {
+                UFreeMotion.animate(UFreeMotion.snappy) {
                     viewModel.selectedDate = day.date
                 }
                 HapticManager.light()

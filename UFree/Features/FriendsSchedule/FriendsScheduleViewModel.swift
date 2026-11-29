@@ -52,6 +52,26 @@ public final class FriendsScheduleViewModel: ObservableObject {
         }
     }
 
+    /// The days both of us are free, as last drawn on Who's Free.
+    public struct MutualFreeSnapshot: Equatable {
+        public var hasFriendSchedules: Bool
+        /// Local start-of-day for each mutual day.
+        public var days: Set<Date>
+
+        public init(hasFriendSchedules: Bool, days: Set<Date>) {
+            self.hasFriendSchedules = hasFriendSchedules
+            self.days = days
+        }
+
+        /// True when a day turned mutual that was not mutual in `previous`.
+        ///
+        /// The first load of the friend list never counts: those days were already
+        /// mutual, the screen just had not drawn them yet.
+        public func gainedDay(comparedTo previous: MutualFreeSnapshot) -> Bool {
+            previous.hasFriendSchedules && !days.isSubset(of: previous.days)
+        }
+    }
+
     public init(
         friendRepository: FriendRepositoryProtocol,
         availabilityRepository: AvailabilityRepository,
@@ -395,6 +415,23 @@ public final class FriendsScheduleViewModel: ObservableObject {
             return false
         }
         return day.isAvailable
+    }
+
+    /// Which of `days` are free for me and for at least one friend.
+    public func mutualFreeSnapshot(
+        days: [Date],
+        mySchedule: [DayAvailability]
+    ) -> MutualFreeSnapshot {
+        let mutualDays = days.filter { date in
+            isMeFree(on: date, mySchedule: mySchedule)
+                && freeFriendCount(for: date, friendsSchedules: friendSchedules) > 0
+        }
+        .map { Calendar.current.startOfDay(for: $0) }
+
+        return MutualFreeSnapshot(
+            hasFriendSchedules: !friendSchedules.isEmpty,
+            days: Set(mutualDays)
+        )
     }
 
     /// True when friends exist but every day in `days` is still unset (unknown).

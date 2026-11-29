@@ -14,6 +14,7 @@ public struct FriendsScheduleView: View {
     @ObservedObject var scheduleViewModel: MyScheduleViewModel
     @ObservedObject var rootViewModel: RootViewModel
     @ObservedObject private var onboardingStore = OnboardingProgressStore.shared
+    @State private var containerWidth: CGFloat?
 
     // Display next 5 days
     private var daysToShow: [Date] {
@@ -21,8 +22,17 @@ public struct FriendsScheduleView: View {
         return (0..<5).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: today) }
     }
 
-    private var isRegularWidth: Bool {
-        horizontalSizeClass == .regular
+    /// Friends-by-days matrix once the screen is wide enough for it; stacked cards below
+    /// that. Decided by measured width, so a narrow iPad split column still gets cards.
+    private var usesMatrix: Bool {
+        AdaptiveWidthClass.resolve(
+            width: containerWidth,
+            horizontalSizeClass: horizontalSizeClass
+        ) >= .medium
+    }
+
+    private var mutualFreeSnapshot: FriendsScheduleViewModel.MutualFreeSnapshot {
+        viewModel.mutualFreeSnapshot(days: daysToShow, mySchedule: scheduleViewModel.weeklySchedule)
     }
 
     private var showsWaitingForFriendsCopy: Bool {
@@ -75,7 +85,7 @@ public struct FriendsScheduleView: View {
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("whosFree.empty")
-                } else if isRegularWidth {
+                } else if usesMatrix {
                     friendsMatrixSection
                 } else {
                     ForEach(viewModel.friendSchedules) { friendDisplay in
@@ -89,11 +99,22 @@ public struct FriendsScheduleView: View {
                 }
             }
             .padding(.vertical)
+            .frame(maxWidth: usesMatrix ? AdaptiveLayout.matrixMaxWidth : .infinity)
+            .frame(maxWidth: .infinity)
+            .ufreeAnimation(UFreeMotion.snappy, value: viewModel.selectedDate)
         }
+        .readContainerWidth($containerWidth)
+        .ufreePageBackground()
         .navigationTitle("Who's Free?")
         .navigationBarTitleDisplayMode(.large)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("whosFree.root")
+        .onChange(of: mutualFreeSnapshot) { previous, current in
+            // A day just became free for both of us while this tab is on screen.
+            guard rootViewModel.activeTab == .feed,
+                  current.gainedDay(comparedTo: previous) else { return }
+            HapticManager.play(.mutualFree)
+        }
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 NotificationBellButton(isPresented: .constant(false))
@@ -145,7 +166,7 @@ public struct FriendsScheduleView: View {
                 .font(.headline)
                 .padding(.horizontal)
 
-            if isRegularWidth {
+            if usesMatrix {
                 HStack(spacing: 12) {
                     ForEach(daysToShow, id: \.self) { date in
                         dayFilterButton(for: date)
@@ -161,7 +182,10 @@ public struct FriendsScheduleView: View {
                         }
                     }
                     .padding(.horizontal)
+                    // Room for the selected chip's shadow, which the scroll view would clip.
+                    .padding(.vertical, 10)
                 }
+                .padding(.vertical, -10)
             }
         }
     }
@@ -175,7 +199,7 @@ public struct FriendsScheduleView: View {
             isSelected: viewModel.selectedDate.map { Calendar.current.isDate($0, inSameDayAs: date) } ?? false,
             freeCount: freeCount,
             isMutualFree: isMutualFree,
-            expandsHorizontally: isRegularWidth,
+            expandsHorizontally: usesMatrix,
             action: {
                 viewModel.toggleDate(date)
             }
@@ -221,6 +245,7 @@ public struct FriendsScheduleView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "hand.wave.fill")
                             .font(.system(size: 16, weight: .semibold))
+                            .ufreeSymbolBounce(value: viewModel.isNudging)
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Free \(selectedDate.formatted(.dateTime.weekday(.abbreviated)))?")
@@ -235,10 +260,18 @@ public struct FriendsScheduleView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding()
-                    .background(viewModel.isNudging ? Color.gray : Color.accentColor)
+                    .background(
+                        viewModel.isNudging ? Color.gray : Color.accentColor,
+                        in: UFreeRadius.shape(UFreeRadius.row)
+                    )
                     .foregroundColor(.white)
-                    .cornerRadius(15)
+                    .shadow(
+                        color: Color.accentColor.opacity(viewModel.isNudging ? 0 : 0.28),
+                        radius: 10,
+                        y: 5
+                    )
                 }
+                .ufreePressable(scale: 0.97)
                 .disabled(viewModel.isNudging)
                 .padding(.horizontal)
                 .adaptiveContentWidth()
@@ -257,7 +290,7 @@ public struct FriendsScheduleView: View {
                 Text("Friend")
                     .font(.caption.bold())
                     .foregroundStyle(.secondary)
-                    .frame(width: 140, alignment: .leading)
+                    .frame(width: FriendScheduleMatrixRow.nameColumnWidth, alignment: .leading)
 
                 ForEach(daysToShow, id: \.self) { date in
                     Text(date.formatted(.dateTime.weekday(.abbreviated)))
@@ -268,10 +301,21 @@ public struct FriendsScheduleView: View {
                 }
 
                 Color.clear
-                    .frame(width: 36)
+                    .frame(width: FriendScheduleMatrixRow.trailingActionWidth)
             }
-            .padding(.horizontal)
+            .padding(.horizontal, 12)
             .padding(.bottom, 8)
+
+            // My own week first, so overlap with each friend reads straight down a column.
+            MyAvailabilityMatrixRow(
+                days: daysToShow,
+                selectedDate: viewModel.selectedDate,
+                statusForDate: { date in
+                    scheduleViewModel.weeklySchedule.first(where: {
+                        Calendar.current.isDate($0.date, inSameDayAs: date)
+                    })?.status ?? .unknown
+                }
+            )
 
             ForEach(viewModel.friendSchedules) { friendDisplay in
                 FriendScheduleMatrixRow(
@@ -312,6 +356,7 @@ private struct FriendScheduleRow: View {
     let days: [Date]
     let viewModel: FriendsScheduleViewModel
     let mySchedule: [DayAvailability]
+    @State private var waveCount = 0
 
     private var selectedDayReplyCaption: String? {
         guard let selected = viewModel.selectedDate,
@@ -352,6 +397,7 @@ private struct FriendScheduleRow: View {
 
                 Button(action: {
                     HapticManager.medium()
+                    waveCount += 1
                     Task {
                         await viewModel.sendNudge(
                             to: display.id,
@@ -359,13 +405,9 @@ private struct FriendScheduleRow: View {
                         )
                     }
                 }) {
-                    Image(systemName: "hand.wave.fill")
-                        .font(.body)
-                        .foregroundColor(.orange)
-                        .padding(8)
-                        .background(Color.orange.opacity(0.1))
-                        .cornerRadius(8)
+                    NudgeWaveIcon(font: .body, size: 44, waveCount: waveCount)
                 }
+                .ufreePressable(scale: 0.88)
                 .disabled(viewModel.isNudging)
                 .opacity(viewModel.isNudging ? 0.5 : 1.0)
                 .accessibilityIdentifier("whosFree.nudge.\(display.id)")
@@ -392,8 +434,7 @@ private struct FriendScheduleRow: View {
             }
         }
         .padding()
-        .background(Color(.secondarySystemGroupedBackground))
-        .cornerRadius(12)
+        .ufreeCard()
         .padding(.horizontal)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("whosFree.friend.\(display.id)")
@@ -404,7 +445,23 @@ private struct FriendScheduleRow: View {
               let reply = viewModel.nudgeReply(forFriendId: display.id, date: selected) else {
             return .secondary
         }
-        return reply.whosFreeColor
+        return reply.tint
+    }
+}
+
+/// The orange wave on a friend's row. It bounces once each time a nudge is sent.
+private struct NudgeWaveIcon: View {
+    let font: Font
+    let size: CGFloat
+    let waveCount: Int
+
+    var body: some View {
+        Image(systemName: "hand.wave.fill")
+            .font(font)
+            .foregroundColor(.orange)
+            .ufreeSymbolBounce(value: waveCount)
+            .frame(width: size, height: size)
+            .background(Color.orange.opacity(0.12), in: UFreeRadius.shape(UFreeRadius.control))
     }
 }
 
@@ -418,6 +475,11 @@ private struct FriendScheduleMatrixRow: View {
     let isBothFree: (Date) -> Bool
     let replyForDate: (Date) -> AppNotification.NudgeResponse?
     let onNudge: () -> Void
+    @State private var waveCount = 0
+
+    /// Width kept for the nudge button, matched by the header and the "You" row.
+    static let trailingActionWidth: CGFloat = 44
+    static let nameColumnWidth: CGFloat = 140
 
     var body: some View {
         HStack(spacing: 8) {
@@ -435,7 +497,7 @@ private struct FriendScheduleMatrixRow: View {
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
             }
-            .frame(width: 140, alignment: .leading)
+            .frame(width: Self.nameColumnWidth, alignment: .leading)
 
             ForEach(days, id: \.self) { date in
                 let status = display.status(for: date)
@@ -450,24 +512,74 @@ private struct FriendScheduleMatrixRow: View {
                     .frame(minWidth: AdaptiveLayout.dayCellMinWidth)
             }
 
-            Button(action: onNudge) {
-                Image(systemName: "hand.wave.fill")
-                    .font(.caption)
-                    .foregroundColor(.orange)
-                    .frame(width: 36, height: 36)
-                    .background(Color.orange.opacity(0.1))
-                    .cornerRadius(8)
+            Button(action: {
+                waveCount += 1
+                onNudge()
+            }) {
+                NudgeWaveIcon(font: .subheadline, size: Self.trailingActionWidth, waveCount: waveCount)
             }
+            .ufreePressable(scale: 0.88)
             .disabled(isNudging)
             .opacity(isNudging ? 0.5 : 1.0)
             .accessibilityIdentifier("whosFree.nudge.\(display.id)")
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 12)
-        .background(Color(.secondarySystemGroupedBackground))
-        .cornerRadius(12)
+        .ufreeCard()
         .padding(.bottom, 8)
         .accessibilityIdentifier("whosFree.friend.\(display.id)")
+    }
+}
+
+/// Read-only row with my own week, drawn with the same cells as a friend's row.
+private struct MyAvailabilityMatrixRow: View {
+    let days: [Date]
+    let selectedDate: Date?
+    let statusForDate: (Date) -> AvailabilityStatus
+
+    var body: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(Color.accentColor.opacity(0.2))
+                    .frame(width: 32, height: 32)
+                    .overlay {
+                        Image(systemName: "person.fill")
+                            .font(.subheadline.bold())
+                            .foregroundColor(.accentColor)
+                    }
+
+                Text("You")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .frame(width: FriendScheduleMatrixRow.nameColumnWidth, alignment: .leading)
+
+            ForEach(days, id: \.self) { date in
+                FriendMatrixStatusCell(
+                    status: statusForDate(date),
+                    reply: nil,
+                    isSelected: selectedDate.map { Calendar.current.isDate($0, inSameDayAs: date) } ?? false,
+                    isBothFree: false
+                )
+                .frame(maxWidth: .infinity)
+                .frame(minWidth: AdaptiveLayout.dayCellMinWidth)
+            }
+
+            Color.clear
+                .frame(width: FriendScheduleMatrixRow.trailingActionWidth, height: 1)
+        }
+        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
+        .background(Color.accentColor.opacity(0.08), in: UFreeRadius.shape(UFreeRadius.row))
+        .overlay {
+            UFreeRadius.shape(UFreeRadius.row)
+                .strokeBorder(Color.accentColor.opacity(0.18))
+        }
+        .padding(.bottom, 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Your week")
+        .accessibilityIdentifier("whosFree.me")
     }
 }
 
@@ -484,9 +596,10 @@ private struct FriendMatrixStatusCell: View {
             Circle()
                 .fill(circleColor)
                 .frame(width: 28, height: 28)
+                .bothFreeHalo(isBothFree && reply == nil, color: Self.bothFreeColor)
                 .overlay {
                     if let reply {
-                        Image(systemName: reply.whosFreeSymbolName)
+                        Image(systemName: reply.symbolName)
                             .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(.white)
                     } else if isBothFree || status == .free {
@@ -508,12 +621,17 @@ private struct FriendMatrixStatusCell: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 6)
-        .background(isSelected ? Color.accentColor.opacity(0.12) : Color.clear)
-        .cornerRadius(10)
+        .background(
+            isSelected ? Color.accentColor.opacity(0.12) : Color.clear,
+            in: UFreeRadius.shape(UFreeRadius.control)
+        )
+        .ufreeAnimation(UFreeMotion.bouncy, value: isBothFree)
+        .ufreeAnimation(UFreeMotion.snappy, value: status)
+        .ufreeAnimation(UFreeMotion.snappy, value: reply)
     }
 
     private var circleColor: Color {
-        if let reply { return reply.whosFreeColor }
+        if let reply { return reply.tint }
         if isBothFree { return Self.bothFreeColor }
         return status.displayColor
     }
@@ -576,9 +694,10 @@ private struct FriendStatusPill: View {
             Circle()
                 .fill(circleColor)
                 .frame(width: 32, height: 32)
+                .bothFreeHalo(isBothFree && reply == nil, color: Self.bothFreeColor)
                 .overlay {
                     if let reply {
-                        Image(systemName: reply.whosFreeSymbolName)
+                        Image(systemName: reply.symbolName)
                             .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(.white)
                     } else if isBothFree || status == .free {
@@ -598,10 +717,13 @@ private struct FriendStatusPill: View {
                 .lineLimit(1)
         }
         .frame(width: 50)
+        .ufreeAnimation(UFreeMotion.bouncy, value: isBothFree)
+        .ufreeAnimation(UFreeMotion.snappy, value: status)
+        .ufreeAnimation(UFreeMotion.snappy, value: reply)
     }
 
     private var circleColor: Color {
-        if let reply { return reply.whosFreeColor }
+        if let reply { return reply.tint }
         if isBothFree { return Self.bothFreeColor }
         return status.displayColor
     }
@@ -619,20 +741,15 @@ private struct FriendStatusPill: View {
     }
 }
 
-private extension AppNotification.NudgeResponse {
-    var whosFreeColor: Color {
-        switch self {
-        case .imIn: return .green
-        case .maybe: return .orange
-        case .busy: return .red
-        }
-    }
-
-    var whosFreeSymbolName: String {
-        switch self {
-        case .imIn: return "checkmark"
-        case .maybe: return "questionmark"
-        case .busy: return "xmark"
+private extension View {
+    /// Soft ring around a day we are both free. It springs in when the day turns mutual.
+    func bothFreeHalo(_ isShown: Bool, color: Color) -> some View {
+        background {
+            Circle()
+                .stroke(color.opacity(0.3), lineWidth: 3)
+                .padding(-4)
+                .scaleEffect(isShown ? 1 : 0.6)
+                .opacity(isShown ? 1 : 0)
         }
     }
 }

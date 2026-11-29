@@ -28,13 +28,14 @@ struct DayStatusCardView: View {
 
             // Icon Container
             ZStack {
-                RoundedRectangle(cornerRadius: 16)
+                UFreeRadius.shape(UFreeRadius.row)
                     .fill(isSelected ? .white.opacity(0.2) : color.opacity(0.1))
                     .frame(width: 54, height: 54)
 
                 Image(systemName: iconFor(day.status))
                     .foregroundColor(isSelected ? .white : color)
                     .font(.title2)
+                    .contentTransition(.symbolEffect(.replace))
             }
             .padding(.vertical, 4)
 
@@ -66,12 +67,24 @@ struct DayStatusCardView: View {
                 }
             }
         )
-        .cornerRadius(24)
-        .overlay(
-            RoundedRectangle(cornerRadius: 24)
-                .stroke(isSelected ? Color.clear : Color.gray.opacity(0.2), lineWidth: 1)
+        .clipShape(UFreeRadius.shape(UFreeRadius.card))
+        .overlay {
+            UFreeRadius.shape(UFreeRadius.card)
+                .strokeBorder(
+                    isSelected ? Color.white.opacity(0.3) : Color.primary.opacity(0.08),
+                    lineWidth: 1
+                )
+        }
+        .shadow(
+            color: isSelected ? color.opacity(0.35) : Color.black.opacity(0.05),
+            radius: isSelected ? 12 : 8,
+            x: 0,
+            y: isSelected ? 6 : 4
         )
-        .shadow(color: isSelected ? color.opacity(0.3) : Color.black.opacity(0.05), radius: 8, x: 0, y: 4)
+        // The focused day sits slightly forward of its neighbours.
+        .scaleEffect(isSelected ? 1 : 0.97)
+        .ufreeAnimation(UFreeMotion.snappy, value: isSelected)
+        .ufreeAnimation(UFreeMotion.fluid, value: day.status)
         .onTapGesture {
             HapticManager.light()
             onTap()

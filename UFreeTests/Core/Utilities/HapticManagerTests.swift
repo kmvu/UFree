@@ -27,4 +27,24 @@ final class HapticManagerTests: XCTestCase {
     func test_selectionFeedback_isCallable() {
         HapticManager.selection()
     }
+
+    func test_play_everySignatureIsCallable() {
+        for response in AppNotification.NudgeResponse.allCases {
+            HapticManager.play(.replyChosen(response))
+            HapticManager.play(.replyConfirmed(response))
+        }
+        HapticManager.play(.replyFailed)
+        HapticManager.play(.mutualFree)
+    }
+
+    func test_play_reportsSignatureToObserver() {
+        var played: [HapticManager.Signature] = []
+        HapticManager.observer = { played.append($0) }
+        defer { HapticManager.observer = nil }
+
+        HapticManager.play(.replyChosen(.maybe))
+        HapticManager.play(.mutualFree)
+
+        XCTAssertEqual(played, [.replyChosen(.maybe), .mutualFree])
+    }
 }

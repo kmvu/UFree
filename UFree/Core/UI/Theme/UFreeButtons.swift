@@ -20,12 +20,12 @@ struct UFreePrimaryButtonStyle: ButtonStyle {
             .padding(.vertical, 14)
             .frame(minHeight: 48)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                UFreeRadius.shape(UFreeRadius.row)
                     .fill(isEnabled ? tint : Color.gray.opacity(0.35))
             )
             .scaleEffect(configuration.isPressed && isEnabled ? 0.97 : 1)
             .opacity(configuration.isPressed && isEnabled ? 0.88 : 1)
-            .animation(.easeInOut(duration: 0.12), value: configuration.isPressed)
+            .ufreeAnimation(UFreeMotion.snappy, value: configuration.isPressed)
     }
 }
 
@@ -41,16 +41,16 @@ struct UFreeSecondaryButtonStyle: ButtonStyle {
             .padding(.vertical, 14)
             .frame(minHeight: 48)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                UFreeRadius.shape(UFreeRadius.row)
                     .fill(tint.opacity(0.12))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                UFreeRadius.shape(UFreeRadius.row)
                     .strokeBorder(tint.opacity(0.25), lineWidth: 1)
             )
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .opacity(configuration.isPressed ? 0.88 : 1)
-            .animation(.easeInOut(duration: 0.12), value: configuration.isPressed)
+            .ufreeAnimation(UFreeMotion.snappy, value: configuration.isPressed)
     }
 }
 
@@ -67,18 +67,18 @@ struct UFreeCompactButtonStyle: ButtonStyle {
             .padding(.vertical, 10)
             .frame(minHeight: 36)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                UFreeRadius.shape(UFreeRadius.control)
                     .fill(prominent ? tint : tint.opacity(0.12))
             )
             .overlay {
                 if !prominent {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    UFreeRadius.shape(UFreeRadius.control)
                         .strokeBorder(tint.opacity(0.25), lineWidth: 1)
                 }
             }
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .opacity(configuration.isPressed ? 0.88 : 1)
-            .animation(.easeInOut(duration: 0.12), value: configuration.isPressed)
+            .ufreeAnimation(UFreeMotion.snappy, value: configuration.isPressed)
     }
 }
 
