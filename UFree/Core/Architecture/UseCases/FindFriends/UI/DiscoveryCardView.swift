@@ -114,6 +114,7 @@ struct DiscoveryCardView: View {
                         .padding(12)
                         .background(Color.white, in: UFreeRadius.shape(UFreeRadius.row))
                         .shadow(color: Color.black.opacity(0.08), radius: 8, x: 0, y: 3)
+                        .accessibilityLabel("Your UFree handshake code")
                 }
 
                 Text("Your UFree Handshake")

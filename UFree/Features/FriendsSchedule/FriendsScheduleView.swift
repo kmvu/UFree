@@ -432,6 +432,7 @@ private struct FriendScheduleRow: View {
                 .ufreePressable(scale: 0.88)
                 .disabled(viewModel.isNudging)
                 .opacity(viewModel.isNudging ? 0.5 : 1.0)
+                .accessibilityLabel("Nudge \(display.displayName)")
                 .accessibilityIdentifier("whosFree.nudge.\(display.id)")
             }
 
@@ -543,6 +544,7 @@ private struct FriendScheduleMatrixRow: View {
             .ufreePressable(scale: 0.88)
             .disabled(isNudging)
             .opacity(isNudging ? 0.5 : 1.0)
+            .accessibilityLabel("Nudge \(display.displayName)")
             .accessibilityIdentifier("whosFree.nudge.\(display.id)")
         }
         .padding(.vertical, 10)

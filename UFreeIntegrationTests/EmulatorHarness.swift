@@ -57,6 +57,7 @@ enum EmulatorHarness {
 
         try await clearHTTPWithRetry(url: firestoreClear, firestore: nil)
         try await clearHTTPWithRetry(url: authClear, firestore: nil)
+        FirebaseEmulatorBootstrap.reconnectFirestoreAfterTerminate()
     }
 
     private static func terminateFirestore(_ db: Firestore) async {

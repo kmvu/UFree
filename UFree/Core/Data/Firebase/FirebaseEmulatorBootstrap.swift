@@ -36,4 +36,16 @@ enum FirebaseEmulatorBootstrap {
         settings.cacheSettings = MemoryCacheSettings()
         Firestore.firestore().settings = settings
     }
+
+    /// Point a Firestore client created after `terminate()` back at the emulator.
+    /// Auth is left alone: `useEmulator` may be called only once per process.
+    static func reconnectFirestoreAfterTerminate() {
+        guard isRequested else { return }
+        let firestore = Firestore.firestore()
+        let settings = firestore.settings
+        settings.host = "\(host):\(firestorePort)"
+        settings.isSSLEnabled = false
+        settings.cacheSettings = MemoryCacheSettings()
+        firestore.settings = settings
+    }
 }
