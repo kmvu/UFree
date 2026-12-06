@@ -1,0 +1,38 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "UFree uses the camera solely to scan friends' QR codes to connect in person.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UFree uses the camera solely to scan friends' QR codes to connect in person."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UFree chỉ dùng camera để quét mã QR của bạn bè khi gặp trực tiếp."
+          }
+        }
+      }
+    },
+    "UFree uses your contacts to find friends who are already on the app. We strictly use hashed data for matching and do not store your contacts.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UFree uses your contacts to find friends who are already on the app. We strictly use hashed data for matching and do not store your contacts."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UFree dùng danh bạ để tìm người đã có ứng dụng. Chúng tôi chỉ so khớp mã băm và không lưu danh bạ của bạn."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

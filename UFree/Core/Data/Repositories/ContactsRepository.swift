@@ -36,7 +36,7 @@ public final class AppleContactsRepository: ContactsRepositoryProtocol {
             return try await store.requestAccess(for: .contacts)
         } catch {
             #if DEBUG
-            print("⚠️ Contact access denied or failed: \(error)")
+            UFreeLog.debug("⚠️ Contact access denied or failed: \(error)")
             #endif
             return false
         }
@@ -91,13 +91,13 @@ public final class AppleContactsRepository: ContactsRepositoryProtocol {
             }
         } catch {
             #if DEBUG
-            print("❌ Error enumerating contacts: \(error)")
+            UFreeLog.debug("❌ Error enumerating contacts: \(error)")
             #endif
             throw NSError(domain: "UFree", code: 500, userInfo: [NSLocalizedDescriptionKey: "Failed to read contacts: \(error.localizedDescription)"])
         }
 
         #if DEBUG
-        print("📊 Contact hash diagnostics: total=\(totalContacts) withPhone=\(contactsWithPhoneNumbers) failed=\(failedHashes) unique=\(hashes.count)")
+        UFreeLog.debug("📊 Contact hash diagnostics: total=\(totalContacts) withPhone=\(contactsWithPhoneNumbers) failed=\(failedHashes) unique=\(hashes.count)")
         #endif
         
         guard !hashes.isEmpty else {

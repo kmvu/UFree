@@ -66,6 +66,20 @@ public struct FriendsView: View {
                     }
 
                     VStack(spacing: 12) {
+                        if let name = viewModel.qrConfirmationName {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Request sent to \(name)")
+                                    .font(.headline)
+                                Text("They’ll see it the next time they open UFree.")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                Button("OK") { viewModel.qrConfirmationName = nil }
+                            }
+                            .padding()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .ufreeCard()
+                            .accessibilityIdentifier("friends.qrConfirmation")
+                        }
                         incomingRequestsSection
                         myFriendsSection
                         suggestedFromContactsSection
@@ -117,6 +131,11 @@ public struct FriendsView: View {
             Button("OK") { viewModel.errorMessage = nil }
         } message: {
             if let error = viewModel.errorMessage { Text(error) }
+        }
+        .alert("Report sent", isPresented: .constant(viewModel.successMessage != nil)) {
+            Button("OK") { viewModel.successMessage = nil }
+        } message: {
+            if let message = viewModel.successMessage { Text(message) }
         }
         .alert("Permission Needed", isPresented: $viewModel.showPermissionAlert) {
             Button("Settings", role: .cancel) {
@@ -417,6 +436,7 @@ public struct FriendsView: View {
                 }
             } else {
                 removeFriendButton(for: user)
+                safetyMenu(for: user)
             }
         }
         .padding(.vertical, 10)
@@ -436,6 +456,23 @@ public struct FriendsView: View {
         .disabled(viewModel.isProcessing)
         .accessibilityIdentifier("friends.remove")
         .accessibilityHint("Removes \(user.displayName) from your trusted circle")
+    }
+
+    private func safetyMenu(for user: UserProfile) -> some View {
+        Menu {
+            Button("Block", role: .destructive) {
+                Task { await viewModel.blockFriend(user) }
+            }
+            Button("Report spam") { Task { await viewModel.reportFriend(user, reason: "spam") } }
+            Button("Report harassment") { Task { await viewModel.reportFriend(user, reason: "harassment") } }
+            Button("Report impersonation") { Task { await viewModel.reportFriend(user, reason: "impersonation") } }
+            Button("Report other") { Task { await viewModel.reportFriend(user, reason: "other") } }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .frame(width: 32, height: 32)
+        }
+        .accessibilityLabel("Safety options for \(user.displayName)")
+        .accessibilityIdentifier("friends.safety")
     }
 }
 

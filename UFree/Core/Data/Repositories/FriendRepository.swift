@@ -140,6 +140,26 @@ final class FirebaseFriendRepository: FriendRepositoryProtocol {
         }
     }
 
+    func blockUser(userId: String) async throws {
+        guard let currentUserId = Auth.auth().currentUser?.uid, currentUserId != userId else { return }
+        try await db.collection("users").document(currentUserId)
+            .collection("blocked").document(userId)
+            .setData(["createdAt": FieldValue.serverTimestamp()])
+        try await removeFriend(userId: userId)
+    }
+
+    func reportUser(userId: String, reason: String) async throws {
+        guard let currentUserId = Auth.auth().currentUser?.uid, currentUserId != userId else { return }
+        let allowed = ["spam", "harassment", "impersonation", "other"]
+        guard allowed.contains(reason) else { return }
+        try await db.collection("reports").addDocument(data: [
+            "reporterId": currentUserId,
+            "reportedUserId": userId,
+            "reason": reason,
+            "createdAt": FieldValue.serverTimestamp()
+        ])
+    }
+
     func findUserById(_ userId: String) async throws -> UserProfile? {
         // Prefer public profile for discovery (QR / deep link) — readable by any signed-in user.
         if let publicProfile = try await fetchPublicProfile(userId: userId) {
@@ -454,6 +474,13 @@ final class FirebaseFriendRepository: FriendRepositoryProtocol {
             )
         }
 
+        guard let displayName = DisplayNamePolicy.normalized(displayName) else {
+            throw NSError(
+                domain: "FriendRepository",
+                code: 400,
+                userInfo: [NSLocalizedDescriptionKey: DisplayNamePolicy.invalidMessage]
+            )
+        }
         var data: [String: Any] = ["displayName": displayName]
 
         if !hashedPhoneNumbers.isEmpty {

@@ -29,7 +29,7 @@ public struct OnboardingCardView: View {
                     .frame(width: 100, height: 100)
                 
                 Image(systemName: "person.2.wave.2.fill")
-                    .font(.system(size: 44, weight: .bold))
+                    .font(.ufree(size: 44, weight: .bold))
                     .foregroundColor(.accentColor)
                     .symbolEffect(.bounce, options: .repeating)
             }
@@ -55,7 +55,7 @@ public struct OnboardingCardView: View {
                 HStack(spacing: 10) {
                     Text("Invite a Friend")
                     Image(systemName: "arrow.right")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.ufree(size: 14, weight: .bold))
                 }
                 .frame(maxWidth: .infinity)
             }

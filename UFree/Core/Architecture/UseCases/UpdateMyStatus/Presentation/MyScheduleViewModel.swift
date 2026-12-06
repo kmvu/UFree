@@ -82,6 +82,7 @@ public final class MyScheduleViewModel: ObservableObject {
         
         let oldDay = weeklySchedule[index]
         weeklySchedule[index] = day
+        ScheduleSnapshotStore.write(weeklySchedule)
         
         return Task {
             do {

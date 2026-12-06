@@ -105,33 +105,25 @@ struct UFreeApp: App {
     let authRepository: AuthRepository
     
     init() {
-        do {
-            // Ensure Application Support directory exists (fixes CI simulator issues)
-            // Skip if running unit tests (they use in-memory containers)
-            if !TestConfiguration.isRunningUnitTests {
-                let paths = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)
-                if let applicationSupport = paths.first {
-                    try? FileManager.default.createDirectory(
-                        at: applicationSupport,
-                        withIntermediateDirectories: true,
-                        attributes: nil
-                    )
-                }
+        // Ensure Application Support directory exists (fixes CI simulator issues).
+        // Skip if running unit tests (they use in-memory containers).
+        if !TestConfiguration.isRunningUnitTests {
+            let paths = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)
+            if let applicationSupport = paths.first {
+                try? FileManager.default.createDirectory(
+                    at: applicationSupport,
+                    withIntermediateDirectories: true,
+                    attributes: nil
+                )
             }
-            
-            // In-memory for unit + UI tests so XCUITest launches stay hermetic
-            // (disk leftovers from HappyPath were slowing the next launch).
-            let isInMemory = TestConfiguration.isRunningUnitTests
-                || TestConfiguration.isRunningUITests
-            do {
-                container = try LocalScheduleStore.makeContainer(inMemory: isInMemory)
-            } catch {
-                fatalError("Failed to initialize SwiftData container: \(error)")
-            }
-        } catch {
-            fatalError("Failed to initialize SwiftData container: \(error)")
         }
-        
+
+        // In-memory for unit + UI tests so XCUITest launches stay hermetic
+        // (disk leftovers from HappyPath were slowing the next launch).
+        let isInMemory = TestConfiguration.isRunningUnitTests
+            || TestConfiguration.isRunningUITests
+        container = Self.openScheduleContainer(inMemory: isInMemory)
+
         // Initialize auth repository
         // Configure Firebase if not already done (AppDelegate usually does this; needed for Firestore in test host)
         AppCheckConfigurator.configureIfNeeded()
@@ -153,7 +145,32 @@ struct UFreeApp: App {
 
         UFreeCoachTips.configureIfNeeded()
     }
-    
+
+    /// Opens the schedule store. A disk failure is reported and the app keeps running in memory
+    /// so a damaged store cannot trap launch in `fatalError`.
+    private static func openScheduleContainer(inMemory: Bool) -> ModelContainer {
+        do {
+            return try LocalScheduleStore.makeContainer(inMemory: inMemory)
+        } catch {
+            UFreeLog.debug("Schedule store failed to open: \(error.localizedDescription)")
+            if !TestConfiguration.isRunningUnitTests && !TestConfiguration.isRunningUITests && FirebaseApp.app() != nil {
+                Crashlytics.crashlytics().record(error: error)
+            }
+            if !inMemory {
+                return openScheduleContainer(inMemory: true)
+            }
+            let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
+            do {
+                return try ModelContainer(
+                    for: PersistentDayAvailability.self,
+                    configurations: configuration
+                )
+            } catch {
+                preconditionFailure("Unable to open an in-memory schedule store: \(error)")
+            }
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView(

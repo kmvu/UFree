@@ -108,7 +108,7 @@ struct StatusBannerView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: isCompactHeight ? 28 : 32, height: isCompactHeight ? 28 : 32)
-                    .font(.system(size: isCompactHeight ? 22 : 26))
+                    .font(.ufree(size: isCompactHeight ? 22 : 26))
                     .foregroundColor(.white)
                     .id("icon-\(viewModel.currentStatus)")
 
@@ -120,7 +120,7 @@ struct StatusBannerView: View {
                         .textCase(.uppercase)
 
                     Text(viewModel.currentStatus.title(customMixed: viewModel.customMixedTitle))
-                        .font(.system(size: isCompactHeight ? 18 : 20, weight: .bold))
+                        .font(.ufree(size: isCompactHeight ? 18 : 20, weight: .bold))
                         .foregroundColor(.white)
                         .id("title-\(viewModel.currentStatus)-\(viewModel.customMixedTitle ?? "")")
 
@@ -135,7 +135,7 @@ struct StatusBannerView: View {
 
                 Image(systemName: "chevron.down")
                     .foregroundColor(.white.opacity(0.6))
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.ufree(size: 14, weight: .bold))
             }
             .padding(.horizontal, 24)
             .frame(maxWidth: .infinity)
@@ -222,12 +222,12 @@ struct StatusBannerView: View {
                         .frame(width: isCompactHeight ? 40 : 48, height: isCompactHeight ? 40 : 48)
 
                     Image(systemName: status.iconName)
-                        .font(.system(size: isCompactHeight ? 16 : 20))
+                        .font(.ufree(size: isCompactHeight ? 16 : 20))
                         .foregroundColor(viewModel.currentStatus == status ? .black : .white)
                 }
 
                 Text(status.title.replacingOccurrences(of: "I'm ", with: "").replacingOccurrences(of: "Free in ", with: "").replacingOccurrences(of: " Right Now", with: ""))
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.ufree(size: 10, weight: .bold))
                     .foregroundColor(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -240,9 +240,7 @@ struct StatusBannerView: View {
     }
 
     private func dateString(for date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "EEEE"
-        return formatter.string(from: date)
+        date.formatted(.dateTime.weekday(.wide))
     }
 }
 

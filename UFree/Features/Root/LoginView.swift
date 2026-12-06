@@ -24,12 +24,12 @@ struct LoginView: View {
                 // 1. Logo / Branding
                 VStack(spacing: 12) {
                     Image(systemName: "calendar.badge.clock")
-                        .font(.system(size: 60))
+                        .font(.ufree(size: 60))
                         .foregroundStyle(.blue, .green)
                         .symbolRenderingMode(.palette)
                     
                     Text("UFree")
-                        .font(.system(size: 40, weight: .bold, design: .rounded))
+                        .font(.ufree(size: 40, weight: .bold, design: .rounded))
                     
                     Text("See when friends are free — then actually hang out.")
                         .font(UFreeType.heroBody)
@@ -76,7 +76,7 @@ struct LoginView: View {
                                 .tint(colorScheme == .dark ? .black : .white)
                         } else {
                             Image(systemName: "apple.logo")
-                                .font(.system(size: 16, weight: .semibold))
+                                .font(.ufree(size: 16, weight: .semibold))
                             Text("Sign in with Apple")
                                 .fontWeight(.semibold)
                         }
@@ -91,6 +91,13 @@ struct LoginView: View {
                 .opacity(viewModel.name.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1)
                 .padding(.horizontal)
                 .accessibilityIdentifier("login.siwa")
+
+                HStack(spacing: 16) {
+                    Link("Privacy", destination: LegalLinks.privacy)
+                    Link("Terms", destination: LegalLinks.terms)
+                    Link("Support", destination: LegalLinks.support)
+                }
+                .font(.footnote)
                 
                 Spacer()
                 Spacer()

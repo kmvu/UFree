@@ -14,7 +14,7 @@ enum UITestLaunch {
         extraArguments: [String] = []
     ) -> XCUIApplication {
         let app = XCUIApplication()
-        var arguments = ["UI_TESTING_MODE"]
+        var arguments = ["UI_TESTING_MODE", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if let scenario {
             arguments.append("UI_TESTING_SCENARIO=\(scenario)")
         }
@@ -54,7 +54,9 @@ extension XCUIApplication {
     func openScheduleTab() {
         let tab = firstExisting(
             tabBars.buttons["tab.schedule"],
-            tabBars.buttons["Schedule"]
+            tabBars.buttons["Schedule"],
+            buttons["tab.schedule"],
+            buttons["Schedule"]
         )
         XCTAssertTrue(tab.waitForExistence(timeout: 20), "Expected Schedule tab")
         let deadline = Date().addingTimeInterval(8)
@@ -69,7 +71,9 @@ extension XCUIApplication {
     func openWhosFreeTab() {
         let tab = firstExisting(
             tabBars.buttons["tab.whosFree"],
-            tabBars.buttons["Who's Free?"]
+            tabBars.buttons["Who's Free?"],
+            buttons["tab.whosFree"],
+            buttons["Who's Free?"]
         )
         XCTAssertTrue(tab.waitForExistence(timeout: 20), "Expected Who's Free tab")
         tab.tap()
@@ -79,7 +83,9 @@ extension XCUIApplication {
         let tab = firstExisting(
             tabBars.buttons["tab.friends"],
             tabBars.buttons["Add Friends"],
-            tabBars.buttons["Friends"]
+            tabBars.buttons["Friends"],
+            buttons["tab.friends"],
+            buttons["Add Friends"]
         )
         XCTAssertTrue(tab.waitForExistence(timeout: 20), "Expected Friends tab")
         tab.tap()

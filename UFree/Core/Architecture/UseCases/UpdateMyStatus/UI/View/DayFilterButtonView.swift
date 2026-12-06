@@ -36,13 +36,13 @@ struct DayFilterButtonView: View {
             VStack(spacing: 4) {
                 // Weekday (abbreviated)
                 Text(date.formatted(.dateTime.weekday(.abbreviated)))
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.ufree(size: 10, weight: .bold))
                     .foregroundStyle(isSelected ? .white : .secondary)
                     .textCase(.uppercase)
                 
                 // Day number
                 Text(date.formatted(.dateTime.day()))
-                    .font(.system(size: 18, weight: .bold))
+                    .font(.ufree(size: 18, weight: .bold))
                     .foregroundStyle(isSelected ? .white : .primary)
                 
                 // Free count badge
@@ -50,9 +50,9 @@ struct DayFilterButtonView: View {
                     VStack(spacing: 3) {
                         HStack(spacing: 2) {
                             Image(systemName: "bolt.fill")
-                                .font(.system(size: 8))
+                                .font(.ufree(size: 8))
                             Text("\(freeCount)")
-                                .font(.system(size: 10, weight: .black))
+                                .font(.ufree(size: 10, weight: .black))
                                 .contentTransition(.numericText())
                         }
                         .padding(.horizontal, 8)
@@ -63,7 +63,7 @@ struct DayFilterButtonView: View {
 
                         if isMutualFree {
                             Text("Both")
-                                .font(.system(size: 9, weight: .bold))
+                                .font(.ufree(size: 9, weight: .bold))
                                 .foregroundStyle(isSelected ? .white : Color.green)
                                 .transition(.scale(scale: 0.5).combined(with: .opacity))
                         }

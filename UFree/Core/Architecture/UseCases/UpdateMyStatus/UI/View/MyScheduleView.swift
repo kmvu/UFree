@@ -11,6 +11,7 @@ import TipKit
 
 public struct MyScheduleView: View {
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.modelContext) private var modelContext
     @StateObject private var viewModel: MyScheduleViewModel
     @ObservedObject var rootViewModel: RootViewModel
@@ -98,7 +99,7 @@ public struct MyScheduleView: View {
                                 try modelContext.save()
                             } catch {
                                 #if DEBUG
-                                print("⚠️ Failed to wipe local SwiftData: \(error)")
+                                UFreeLog.debug("⚠️ Failed to wipe local SwiftData: \(error)")
                                 #endif
                             }
                             await LocalEngagementReset.resetAll()
@@ -114,6 +115,17 @@ public struct MyScheduleView: View {
         }
         .task {
             await viewModel.loadSchedule()
+            ScheduleSnapshotStore.write(viewModel.weeklySchedule)
+            if ScheduleSnapshotStore.consumePendingFreeToday(),
+               let today = viewModel.weeklySchedule.first(where: { Calendar.current.isDateInToday($0.date) }) {
+                var updated = today
+                updated.status = .free
+                viewModel.updateStatus(for: updated)
+            }
+            if UserDefaults.standard.string(forKey: ScheduleSnapshotStore.pendingTabKey) == "feed" {
+                UserDefaults.standard.removeObject(forKey: ScheduleSnapshotStore.pendingTabKey)
+                rootViewModel.activeTab = .feed
+            }
 
             // Trigger staggered animations after content loads
             withAnimation(.easeOut(duration: 0.4).delay(0.1)) {
@@ -160,7 +172,7 @@ public struct MyScheduleView: View {
     /// `AnyLayout` keeps the banner's identity across the switch, so rotating or resizing
     /// the window does not reset an open status drawer.
     private var scheduleContent: some View {
-        let isTwoColumn = widthClass == .expanded
+        let isTwoColumn = widthClass == .expanded && !dynamicTypeSize.isAccessibilitySize
         let layout = isTwoColumn
             ? AnyLayout(HStackLayout(alignment: .top, spacing: 0))
             : AnyLayout(VStackLayout(spacing: 0))
@@ -285,7 +297,7 @@ public struct MyScheduleView: View {
             Spacer()
 
             Image(systemName: "person.crop.circle.badge.plus")
-                .font(.system(size: 64))
+                .font(.ufree(size: 64))
                 .foregroundColor(.gray)
 
             VStack(spacing: 8) {

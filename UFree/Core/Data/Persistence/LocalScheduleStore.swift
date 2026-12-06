@@ -45,6 +45,7 @@ enum LocalScheduleStore {
             )
         } catch {
             guard let resetDirectory else { throw error }
+            UFreeLog.debug("Schedule store could not be opened. Recreating it drops unsynced local edits.")
             reset(in: resetDirectory)
             return try ModelContainer(
                 for: PersistentDayAvailability.self,

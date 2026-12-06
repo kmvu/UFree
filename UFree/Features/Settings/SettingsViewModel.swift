@@ -56,11 +56,12 @@ final class SettingsViewModel: ObservableObject {
     func saveProfile() async {
         guard !isProcessing else { return }
         
-        guard !displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            errorMessage = "Please enter a display name"
+        guard let normalized = DisplayNamePolicy.normalized(displayName) else {
+            errorMessage = DisplayNamePolicy.invalidMessage
             HapticManager.warning()
             return
         }
+        displayName = normalized
         
         isProcessing = true
         errorMessage = nil

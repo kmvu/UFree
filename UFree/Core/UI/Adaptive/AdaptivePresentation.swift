@@ -16,8 +16,11 @@ struct AdaptiveSheetModifier<Item: Identifiable, SheetContent: View>: ViewModifi
     func body(content: Content) -> some View {
         if horizontalSizeClass == .regular {
             content
-                .popover(item: $item) { value in
+                .sheet(item: $item) { value in
                     self.content(value)
+                        .presentationDetents([.medium, .large])
+                        .presentationDragIndicator(.visible)
+                        .presentationSizing(.form)
                 }
         } else {
             content
@@ -40,8 +43,11 @@ struct AdaptiveBoolPresentationModifier<SheetContent: View>: ViewModifier {
     func body(content: Content) -> some View {
         if horizontalSizeClass == .regular {
             content
-                .popover(isPresented: $isPresented) {
+                .sheet(isPresented: $isPresented) {
                     self.content()
+                        .presentationDetents(detents)
+                        .presentationDragIndicator(.visible)
+                        .presentationSizing(.form)
                 }
         } else {
             content

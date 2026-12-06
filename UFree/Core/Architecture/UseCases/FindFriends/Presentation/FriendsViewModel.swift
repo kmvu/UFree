@@ -18,6 +18,7 @@ public final class FriendsViewModel: ObservableObject {
     @Published public var isLoading = false
     @Published public var isProcessing = false
     @Published public var errorMessage: String?
+    @Published public var successMessage: String?
     @Published public var showPermissionAlert = false
     
     // QR Code & Handshake
@@ -25,6 +26,7 @@ public final class FriendsViewModel: ObservableObject {
     @Published public var showMyQR = false
     @Published public var showMyQRCard = false // Managed within the Discovery Card flip
     @Published public var qrImage: UIImage?
+    @Published public var qrConfirmationName: String?
     
     // Privacy & Trust
     @Published public var contactHashes: Set<String> = []
@@ -238,7 +240,7 @@ public final class FriendsViewModel: ObservableObject {
             }
         } catch {
             #if DEBUG
-            print("❌ Error syncing contacts: \(error.localizedDescription)")
+            UFreeLog.debug("❌ Error syncing contacts: \(error.localizedDescription)")
             #endif
             self.errorMessage = error.localizedDescription
         }
@@ -270,9 +272,10 @@ public final class FriendsViewModel: ObservableObject {
         do {
             if let user = try await friendRepository.findUserById(code) {
                 #if DEBUG
-                print("Scanned user: \(user.displayName)")
+                UFreeLog.debug("Scanned user: \(user.displayName)")
                 #endif
                 HapticManager.success()
+                qrConfirmationName = user.displayName
                 
                 // Automatically send request for now as per strategy
                 // Future: Show profile sheet
@@ -355,6 +358,31 @@ public final class FriendsViewModel: ObservableObject {
         } catch {
             self.friends = originalFriends
             self.errorMessage = "Failed to remove friend."
+        }
+    }
+
+    public func blockFriend(_ user: UserProfile) async {
+        guard !isProcessing else { return }
+        guard let uid = user.id else { return }
+        isProcessing = true
+        defer { isProcessing = false }
+        let originalFriends = friends
+        friends.removeAll { $0.id == uid }
+        do {
+            try await friendRepository.blockUser(userId: uid)
+        } catch {
+            friends = originalFriends
+            errorMessage = "Could not block this person."
+        }
+    }
+
+    public func reportFriend(_ user: UserProfile, reason: String) async {
+        guard let uid = user.id else { return }
+        do {
+            try await friendRepository.reportUser(userId: uid, reason: reason)
+            successMessage = "Report sent. Thank you."
+        } catch {
+            errorMessage = "Could not send the report."
         }
     }
     
@@ -481,15 +509,7 @@ public final class FriendsViewModel: ObservableObject {
     }
     
     private func requestNotificationPermissions() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
-            if granted {
-                #if canImport(UIKit)
-                DispatchQueue.main.async {
-                    UIApplication.shared.registerForRemoteNotifications()
-                }
-                #endif
-            }
-        }
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { _, _ in }
     }
     
     public func declineRequest(_ request: FriendRequest) async {

@@ -10,6 +10,7 @@ import TipKit
 
 public struct FriendsScheduleView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ObservedObject var viewModel: FriendsScheduleViewModel
     @ObservedObject var scheduleViewModel: MyScheduleViewModel
     @ObservedObject var rootViewModel: RootViewModel
@@ -25,10 +26,14 @@ public struct FriendsScheduleView: View {
     /// Friends-by-days matrix once the screen is wide enough for it; stacked cards below
     /// that. Decided by measured width, so a narrow iPad split column still gets cards.
     private var usesMatrix: Bool {
-        AdaptiveWidthClass.resolve(
+        !dynamicTypeSize.isAccessibilitySize && AdaptiveWidthClass.resolve(
             width: containerWidth,
             horizontalSizeClass: horizontalSizeClass
         ) >= .medium
+    }
+
+    private func nudgeAllTitle(_ count: Int) -> String {
+        String(format: String(localized: "nudge-all-count"), locale: .current, count)
     }
 
     private var mutualFreeSnapshot: FriendsScheduleViewModel.MutualFreeSnapshot {
@@ -64,6 +69,19 @@ public struct FriendsScheduleView: View {
                         .padding(.horizontal)
                 }
 
+                if viewModel.isShowingSamplePreview {
+                    HStack {
+                        Text("Sample friend. Not a real person, and nothing is saved.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Dismiss") { viewModel.dismissSamplePreview() }
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .padding(.horizontal)
+                    .accessibilityIdentifier("whosFree.sampleBanner")
+                }
+
                 notFreeHintSection
                 nudgeAllSection
 
@@ -73,6 +91,9 @@ public struct FriendsScheduleView: View {
                     WhoIsFreeEmptyHeroView(
                         onInvite: {
                             rootViewModel.activeTab = .friends
+                        },
+                        onPreviewSample: {
+                            viewModel.showSamplePreview()
                         }
                     )
                     .padding(.top, 16)
@@ -114,6 +135,7 @@ public struct FriendsScheduleView: View {
             guard rootViewModel.activeTab == .feed,
                   current.gainedDay(comparedTo: previous) else { return }
             HapticManager.play(.mutualFree)
+            AccessibilityNotification.Announcement("A day just became free for both of you.").post()
         }
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
@@ -244,14 +266,14 @@ public struct FriendsScheduleView: View {
                 }) {
                     HStack(spacing: 8) {
                         Image(systemName: "hand.wave.fill")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.ufree(size: 16, weight: .semibold))
                             .ufreeSymbolBounce(value: viewModel.isNudging)
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Free \(selectedDate.formatted(.dateTime.weekday(.abbreviated)))?")
                                 .fontWeight(.bold)
 
-                            Text("Nudge all \(freeCount) free friends")
+                            Text(nudgeAllTitle(freeCount))
                                 .font(.caption)
                                 .opacity(0.8)
                         }
@@ -600,15 +622,15 @@ private struct FriendMatrixStatusCell: View {
                 .overlay {
                     if let reply {
                         Image(systemName: reply.symbolName)
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.ufree(size: 11, weight: .bold))
                             .foregroundStyle(.white)
                     } else if isBothFree || status == .free {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.ufree(size: 11, weight: .bold))
                             .foregroundStyle(.white)
                     } else if status == .busy {
                         Image(systemName: "xmark")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.ufree(size: 11, weight: .bold))
                             .foregroundStyle(.white)
                     }
                 }
@@ -664,6 +686,7 @@ private struct FriendStatusPill: View {
     let status: AvailabilityStatus
     let reply: AppNotification.NudgeResponse?
     let isBothFree: Bool
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     private static let bothFreeColor = Color(hex: "2fbf71")
 
@@ -679,15 +702,13 @@ private struct FriendStatusPill: View {
         self.isBothFree = isBothFree
     }
 
-    private var dayFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "EEE"
-        return f
-    }()
+    private var shortWeekday: String {
+        date.formatted(.dateTime.weekday(.abbreviated))
+    }
 
     var body: some View {
         VStack(spacing: 6) {
-            Text(dayFormatter.string(from: date))
+            Text(shortWeekday)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
 
@@ -698,15 +719,15 @@ private struct FriendStatusPill: View {
                 .overlay {
                     if let reply {
                         Image(systemName: reply.symbolName)
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.ufree(size: 12, weight: .bold))
                             .foregroundStyle(.white)
                     } else if isBothFree || status == .free {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.ufree(size: 12, weight: .bold))
                             .foregroundStyle(.white)
-                    } else if status == .busy {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 12, weight: .bold))
+                    } else if status == .busy || differentiateWithoutColor {
+                        Image(systemName: status == .busy ? "xmark" : status.statusSymbol)
+                            .font(.ufree(size: 12, weight: .bold))
                             .foregroundStyle(.white)
                     }
                 }
@@ -716,6 +737,8 @@ private struct FriendStatusPill: View {
                 .foregroundStyle(labelColor)
                 .lineLimit(1)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(shortWeekday), \(status.displayName)")
         .frame(width: 50)
         .ufreeAnimation(UFreeMotion.bouncy, value: isBothFree)
         .ufreeAnimation(UFreeMotion.snappy, value: status)

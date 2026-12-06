@@ -40,10 +40,15 @@ enum UFreeSurface {
 private struct UFreeGlassModifier: ViewModifier {
     let cornerRadius: CGFloat
     let isInteractive: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
         let shape = UFreeRadius.shape(cornerRadius)
-        if #available(iOS 26.0, *), UFreeSurface.usesLiquidGlass {
+        if reduceTransparency {
+            content
+                .background(Color(.secondarySystemGroupedBackground), in: shape)
+                .overlay { shape.strokeBorder(Color.primary.opacity(0.16)) }
+        } else if #available(iOS 26.0, *), UFreeSurface.usesLiquidGlass {
             content
                 .glassEffect(isInteractive ? .regular.interactive() : .regular, in: shape)
         } else {
@@ -65,6 +70,7 @@ private struct UFreeCardModifier: ViewModifier {
             .background(UFreeSurface.cardBackground, in: shape)
             .overlay { shape.strokeBorder(Color.primary.opacity(0.06)) }
             .shadow(color: .black.opacity(0.04), radius: 8, y: 3)
+            .hoverEffect(.lift)
     }
 }
 

@@ -90,7 +90,7 @@ public final class SwiftDataAvailabilityRepository: AvailabilityRepository {
 
             try context.save()
             #if DEBUG
-            print("✅ SwiftData Updated: \(day.date.formatted()) with \(day.timeBlocks.count) blocks")
+            UFreeLog.debug("✅ SwiftData Updated: \(day.date.formatted()) with \(day.timeBlocks.count) blocks")
             #endif
         } else {
             // Prefer matching an existing row for the same calendar day (UUID may differ after remote sync)
@@ -110,7 +110,7 @@ public final class SwiftDataAvailabilityRepository: AvailabilityRepository {
                 // Keep stable local id unless remote provided a different one we should adopt
                 try context.save()
                 #if DEBUG
-                print("✅ SwiftData Updated (same day): \(day.date.formatted())")
+                UFreeLog.debug("✅ SwiftData Updated (same day): \(day.date.formatted())")
                 #endif
             } else {
                 let newPersistent = day.toPersistent(ownerUserId: owner)
@@ -118,7 +118,7 @@ public final class SwiftDataAvailabilityRepository: AvailabilityRepository {
                 context.insert(newPersistent)
                 try context.save()
                 #if DEBUG
-                print("✅ SwiftData Inserted: \(day.date.formatted()) with \(day.timeBlocks.count) blocks")
+                UFreeLog.debug("✅ SwiftData Inserted: \(day.date.formatted()) with \(day.timeBlocks.count) blocks")
                 #endif
             }
         }

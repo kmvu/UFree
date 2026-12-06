@@ -100,6 +100,23 @@ service cloud.firestore {
         && (data.timeBlocks == null || (data.timeBlocks is list && data.timeBlocks.size() <= 10));
     }
 
+    function isValidDisplayName(name) {
+      return name is string && name.size() >= 1 && name.size() <= 40;
+    }
+
+    function displayNameIfPresentIsValid() {
+      return !('displayName' in request.resource.data)
+        || isValidDisplayName(request.resource.data.displayName);
+    }
+
+    function blockDoc(ownerId, otherId) {
+      return /databases/$(database)/documents/users/$(ownerId)/blocked/$(otherId);
+    }
+
+    function isBlockedPair(a, b) {
+      return exists(blockDoc(a, b)) || exists(blockDoc(b, a));
+    }
+
     function isAllowedNotificationType() {
       return request.resource.data.type in [
         'friendRequest',
@@ -119,7 +136,7 @@ service cloud.firestore {
 
       allow create, update: if isOwner(userId)
         && request.resource.data.keys().hasOnly(['displayName'])
-        && request.resource.data.displayName is string;
+        && isValidDisplayName(request.resource.data.displayName);
       allow delete: if isOwner(userId);
     }
 
@@ -153,6 +170,7 @@ service cloud.firestore {
 
       // Owners create their profile with an empty friend graph.
       allow create: if isOwner(userId)
+        && displayNameIfPresentIsValid()
         && (!('friendIds' in request.resource.data)
             || request.resource.data.friendIds.size() == 0);
 
@@ -160,7 +178,7 @@ service cloud.firestore {
         // Owner may update profile fields and their own friendIds list.
         // Polluting one's own friendIds does not grant read access to others —
         // that requires being listed on the *target* user's friendIds.
-        isOwner(userId)
+        (isOwner(userId) && displayNameIfPresentIsValid())
         // Peer may only add/remove *their own* UID. Adds require an accepted
         // request (checked via getAfter so the accept batch stays atomic).
         || (isSignedIn()
@@ -176,7 +194,8 @@ service cloud.firestore {
 
       // Availability Collection
       match /availability/{date} {
-        allow read: if isOwner(userId) || isFriendOf(userId);
+        allow read: if isOwner(userId)
+          || (isFriendOf(userId) && !isBlockedPair(request.auth.uid, userId));
         allow create, update: if isOwner(userId) && isValidAvailability();
         allow delete: if isOwner(userId);
       }
@@ -203,6 +222,7 @@ service cloud.firestore {
             || (
               request.resource.data.type in ['nudge', 'nudgeReply', 'hangoutConfirmed']
               && areMutualFriends(request.auth.uid, userId)
+              && !isBlockedPair(request.auth.uid, userId)
             )
           );
       }
@@ -218,6 +238,7 @@ service cloud.firestore {
         && request.resource.data.fromId == request.auth.uid
         && request.resource.data.toId is string
         && request.resource.data.toId != request.auth.uid
+        && !isBlockedPair(request.auth.uid, request.resource.data.toId)
         && request.resource.data.fromName is string
         && request.resource.data.status == 'pending'
         && requestId == request.resource.data.fromId + '_' + request.resource.data.toId;
@@ -245,6 +266,27 @@ service cloud.firestore {
       allow delete: if isSignedIn()
         && (resource.data.fromId == request.auth.uid
             || resource.data.toId == request.auth.uid);
+    }
+
+    match /users/{userId}/blocked/{blockedId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && blockedId != userId
+        && request.resource.data.keys().hasOnly(['createdAt'])
+        && request.resource.data.createdAt is timestamp;
+      allow delete: if isOwner(userId);
+      allow update: if false;
+    }
+
+    match /reports/{reportId} {
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['reporterId', 'reportedUserId', 'reason', 'createdAt'])
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.reportedUserId is string
+        && request.resource.data.reportedUserId != request.auth.uid
+        && request.resource.data.reason in ['spam', 'harassment', 'impersonation', 'other']
+        && request.resource.data.createdAt is timestamp;
+      allow read, update, delete: if false;
     }
   }
 }

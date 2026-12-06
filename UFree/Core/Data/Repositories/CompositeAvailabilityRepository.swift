@@ -73,11 +73,11 @@ class CompositeAvailabilityRepository: AvailabilityRepository {
                 self?.pendingByDayKey.removeValue(forKey: key)
                 try await self?.localStore?.setPendingSync(for: stamped, pending: false)
                 #if DEBUG
-                print("☁️ Remote sync successful for \(stamped.date.formatted(date: .abbreviated, time: .omitted))")
+                UFreeLog.debug("☁️ Remote sync successful for \(stamped.date.formatted(date: .abbreviated, time: .omitted))")
                 #endif
             } catch {
                 #if DEBUG
-                print("⚠️ Remote sync failed (kept pending): \(error.localizedDescription)")
+                UFreeLog.debug("⚠️ Remote sync failed (kept pending): \(error.localizedDescription)")
                 #endif
             }
         }
@@ -118,11 +118,11 @@ class CompositeAvailabilityRepository: AvailabilityRepository {
                     try await local.updateMySchedule(for: day)
                 }
                 #if DEBUG
-                print("🔄 Local storage refreshed from Cloud")
+                UFreeLog.debug("🔄 Local storage refreshed from Cloud")
                 #endif
             } catch {
                 #if DEBUG
-                print("⚠️ Could not refresh from remote: \(error.localizedDescription)")
+                UFreeLog.debug("⚠️ Could not refresh from remote: \(error.localizedDescription)")
                 #endif
             }
 
@@ -168,11 +168,11 @@ class CompositeAvailabilityRepository: AvailabilityRepository {
                 pendingByDayKey.removeValue(forKey: key)
                 try await localStore?.setPendingSync(for: day, pending: false)
                 #if DEBUG
-                print("☁️ Pending sync flushed for \(key)")
+                UFreeLog.debug("☁️ Pending sync flushed for \(key)")
                 #endif
             } catch {
                 #if DEBUG
-                print("⚠️ Pending sync still failing for \(key): \(error.localizedDescription)")
+                UFreeLog.debug("⚠️ Pending sync still failing for \(key): \(error.localizedDescription)")
                 #endif
             }
         }

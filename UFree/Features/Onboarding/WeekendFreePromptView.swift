@@ -14,7 +14,7 @@ struct WeekendFreePromptView: View {
     var body: some View {
         VStack(spacing: 20) {
             Image(systemName: "sun.max.fill")
-                .font(.system(size: 44))
+                .font(.ufree(size: 44))
                 .foregroundStyle(.orange)
 
             Text("Mark this weekend free?")

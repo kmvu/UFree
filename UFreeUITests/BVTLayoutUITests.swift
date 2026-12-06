@@ -47,7 +47,8 @@ final class BVTLayoutUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(
             app.descendants(matching: .any)["whosFree.root"].waitForExistence(timeout: 12)
-                || app.tabBars.buttons["tab.schedule"].waitForExistence(timeout: 8),
+                || app.tabBars.buttons["tab.schedule"].waitForExistence(timeout: 4)
+                || app.buttons["tab.schedule"].waitForExistence(timeout: 4),
             "BVT-44: iPad reaches main navigation"
         )
     }

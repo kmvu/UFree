@@ -19,6 +19,8 @@ public final class FriendsScheduleViewModel: ObservableObject {
     @Published public var successMessage: String?
     @Published public var isNudging: Bool = false
     @Published public var selectedDate: Date?
+    /// Local-only sample row so an App Review account can see the loop without a second person.
+    @Published public var isShowingSamplePreview = false
     /// Latest nudge replies keyed by `friendId|yyyy-MM-dd`.
     @Published public private(set) var nudgeRepliesByFriendDay: [String: AppNotification.NudgeResponse] = [:]
 
@@ -365,6 +367,8 @@ public final class FriendsScheduleViewModel: ObservableObject {
     }
 
     private func applyObservedSchedules(_ schedules: [UserSchedule], names: [String: String]) {
+        if schedules.isEmpty, isShowingSamplePreview { return }
+        if !schedules.isEmpty { isShowingSamplePreview = false }
         let existingNames = Dictionary(uniqueKeysWithValues: friendSchedules.map { ($0.id, $0.displayName) })
         friendSchedules = schedules.map { schedule in
             FriendScheduleDisplay(
@@ -415,6 +419,27 @@ public final class FriendsScheduleViewModel: ObservableObject {
             return false
         }
         return day.isAvailable
+    }
+
+    /// Shows one labelled sample friend. Nothing is written to Firestore.
+    public func showSamplePreview() {
+        let today = Calendar.current.startOfDay(for: Date())
+        let day = DayAvailability(date: today, status: .free)
+        let schedule = UserSchedule(
+            id: "sample-alex",
+            name: "Alex (sample)",
+            weeklyStatus: [day]
+        )
+        friendSchedules = [
+            FriendScheduleDisplay(id: "sample-alex", displayName: "Alex (sample)", userSchedule: schedule)
+        ]
+        isShowingSamplePreview = true
+    }
+
+    public func dismissSamplePreview() {
+        guard isShowingSamplePreview else { return }
+        isShowingSamplePreview = false
+        friendSchedules = []
     }
 
     /// Which of `days` are free for me and for at least one friend.
@@ -471,9 +496,12 @@ public final class FriendsScheduleViewModel: ObservableObject {
             let friendIds = friends.compactMap { $0.id }
 
             if friendIds.isEmpty {
-                self.friendSchedules = []
+                if !isShowingSamplePreview {
+                    self.friendSchedules = []
+                }
                 return
             }
+            isShowingSamplePreview = false
 
             // 2. Fetch their schedules in parallel
             let schedules = try await availabilityRepository.getSchedules(for: friendIds)
@@ -497,7 +525,7 @@ public final class FriendsScheduleViewModel: ObservableObject {
             // If no schedules found for any friends, log it but don't error
             if friendSchedules.isEmpty && !friends.isEmpty {
                 #if DEBUG
-                print("⚠️ No schedules found for \(friends.count) friends")
+                UFreeLog.debug("⚠️ No schedules found for \(friends.count) friends")
                 #endif
             }
 
@@ -510,7 +538,7 @@ public final class FriendsScheduleViewModel: ObservableObject {
                 self.errorMessage = "Failed to load friends' schedules: \(error.localizedDescription)"
             }
             #if DEBUG
-            print("❌ Error loading friends schedules: \(error)")
+            UFreeLog.debug("❌ Error loading friends schedules: \(error)")
             #endif
         }
     }
@@ -535,7 +563,7 @@ public final class FriendsScheduleViewModel: ObservableObject {
             self.errorMessage = "Failed to send nudge: \(error.localizedDescription)"
             HapticManager.warning()
             #if DEBUG
-            print("❌ Error sending nudge to \(userId): \(error)")
+            UFreeLog.debug("❌ Error sending nudge to \(userId): \(error)")
             #endif
         }
     }
@@ -594,7 +622,7 @@ public final class FriendsScheduleViewModel: ObservableObject {
                             return true  // Success
                         } catch {
                             #if DEBUG
-                            print("⚠️ Failed to nudge \(friendId): \(error)")
+                            UFreeLog.debug("⚠️ Failed to nudge \(friendId): \(error)")
                             #endif
                             return false  // Failure
                         }
@@ -638,14 +666,14 @@ public final class FriendsScheduleViewModel: ObservableObject {
             }
 
             #if DEBUG
-            print("✅ Group nudge complete: \(successCount) of \(freeFriendIds.count) succeeded")
+            UFreeLog.debug("✅ Group nudge complete: \(successCount) of \(freeFriendIds.count) succeeded")
             #endif
 
         } catch {
             self.errorMessage = "Failed to send group nudges: \(error.localizedDescription)"
             HapticManager.warning()
             #if DEBUG
-            print("❌ Error in group nudge: \(error)")
+            UFreeLog.debug("❌ Error in group nudge: \(error)")
             #endif
         }
     }

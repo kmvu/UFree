@@ -208,7 +208,7 @@ struct DatePickerRow: View {
         HStack(spacing: 12) {
             Image(systemName: icon)
                 .foregroundColor(.accentColor)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.ufree(size: 14, weight: .semibold))
                 .frame(width: 20)
             
             Text(title)
@@ -235,7 +235,7 @@ struct QuickFillButton: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 Image(systemName: icon)
-                    .font(.system(size: 18))
+                    .font(.ufree(size: 18))
                 Text(title)
                     .font(.caption2)
                     .fontWeight(.bold)

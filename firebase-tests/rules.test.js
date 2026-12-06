@@ -924,3 +924,44 @@ describe("users create and list denials", () => {
     );
   });
 });
+
+describe("display name, block, and report", () => {
+  it("rejects a display name longer than 40 characters", async () => {
+    await assertFails(
+      setDoc(doc(authedDb("carol"), "publicProfiles/carol"), {
+        displayName: "c".repeat(41),
+      })
+    );
+  });
+
+  it("lets a user block someone and hides that schedule", async () => {
+    await seedAcceptedFriends();
+    await assertSucceeds(
+      setDoc(doc(authedDb("alice"), "users/alice/blocked/bob"), {
+        createdAt: new Date(),
+      })
+    );
+    await assertFails(
+      getDoc(doc(authedDb("alice"), "users/bob/availability/2099-01-01"))
+    );
+    await assertFails(
+      setDoc(doc(authedDb("bob"), "users/alice/blocked/alice"), {
+        createdAt: new Date(),
+      })
+    );
+  });
+
+  it("accepts a report from the signed-in user and denies reads", async () => {
+    await seedAliceAndBob();
+    const report = doc(authedDb("alice"), "reports/report-1");
+    await assertSucceeds(
+      setDoc(report, {
+        reporterId: "alice",
+        reportedUserId: "bob",
+        reason: "harassment",
+        createdAt: new Date(),
+      })
+    );
+    await assertFails(getDoc(doc(authedDb("alice"), "reports/report-1")));
+  });
+});

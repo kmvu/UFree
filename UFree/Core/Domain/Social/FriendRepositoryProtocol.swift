@@ -85,4 +85,15 @@ public protocol FriendRepositoryProtocol {
     /// removes this UID from each peer's `friendIds` so friends do not keep orphans.
     /// Does not delete the Firebase Auth user — call `AuthRepository.deleteAccount()` after.
     func deleteAccountData() async throws
+
+    /// Hides `userId` from this account and removes the friendship both ways.
+    func blockUser(userId: String) async throws
+
+    /// Files an abuse report. `reason` is one of spam, harassment, impersonation, other.
+    func reportUser(userId: String, reason: String) async throws
+}
+
+extension FriendRepositoryProtocol {
+    func blockUser(userId: String) async throws {}
+    func reportUser(userId: String, reason: String) async throws {}
 }

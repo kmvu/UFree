@@ -373,7 +373,7 @@ public class NotificationViewModel: ObservableObject {
             requestPermissions()
         } catch {
             #if DEBUG
-            print("Error sending nudge: \(error)")
+            UFreeLog.debug("Error sending nudge: \(error)")
             #endif
         }
     }
@@ -549,7 +549,7 @@ public class NotificationViewModel: ObservableObject {
             )
         } catch {
             #if DEBUG
-            print("Failed to send hangoutConfirmed: \(error)")
+            UFreeLog.debug("Failed to send hangoutConfirmed: \(error)")
             #endif
         }
 
@@ -602,17 +602,10 @@ public class NotificationViewModel: ObservableObject {
     public func requestPermissions() {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { granted, error in
             if granted {
-                #if DEBUG
-                print("Notification permission granted.")
-                #endif
-                #if canImport(UIKit)
-                DispatchQueue.main.async {
-                    UIApplication.shared.registerForRemoteNotifications()
-                }
-                #endif
+                UFreeLog.debug("Notification permission granted.")
             } else if let error = error {
                 #if DEBUG
-                print("Notification permission error: \(error)")
+                UFreeLog.debug("Notification permission error: \(error)")
                 #endif
             }
         }

@@ -1,0 +1,5 @@
+UFree helps people who already know each other see when they are free and nudge a plan, without a group chat or a public feed.
+
+Connect by link, QR code, or phone. Mark a day or part of a day. See who is free. Send a nudge and reply I'm in, Maybe, or Busy.
+
+Your schedule stays private until both of you accept. You can block or report someone, and you can delete your account in Settings.

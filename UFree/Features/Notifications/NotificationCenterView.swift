@@ -196,12 +196,18 @@ struct NotificationRow: View {
                         .ufreeCompactButton(prominent: response == .imIn, tint: response.tint)
                         .disabled(viewModel.hasActiveNotificationAction)
                         .accessibilityIdentifier("notifications.reply.\(response.rawValue)")
+                        .accessibilityLabel("Reply \(response.displayLabel)")
                     }
                 }
                 .transition(.opacity)
             }
         }
         .ufreeAnimation(UFreeMotion.bouncy, value: displayed)
+        .onChange(of: displayed) { _, newValue in
+            if let newValue {
+                AccessibilityNotification.Announcement("You replied: \(newValue.displayLabel)").post()
+            }
+        }
     }
 
     private var iconName: String {

@@ -60,6 +60,12 @@ struct SettingsView: View {
                     .disabled(viewModel.isProcessing || viewModel.displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
 
+                Section(header: Text("About")) {
+                    Link("Privacy Policy", destination: LegalLinks.privacy)
+                    Link("Terms of Use", destination: LegalLinks.terms)
+                    Link("Support", destination: LegalLinks.support)
+                }
+
                 Section(footer: Text("Deletes your UFree account, availability, friend requests, and discovery listings. Sign in with Apple is required to confirm.")) {
                     Button(role: .destructive) {
                         viewModel.requestAccountDeletion()

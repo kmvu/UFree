@@ -16,7 +16,7 @@ struct HangoutConfirmSheet: View {
     var body: some View {
         VStack(spacing: 20) {
             Image(systemName: "figure.2")
-                .font(.system(size: 44))
+                .font(.ufree(size: 44))
                 .foregroundStyle(.green)
 
             Text(title)

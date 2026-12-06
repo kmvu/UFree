@@ -40,9 +40,9 @@ public struct AppNotification: Identifiable, Codable {
 
         public var displayLabel: String {
             switch self {
-            case .imIn: return "I'm in"
-            case .maybe: return "Maybe"
-            case .busy: return "Busy"
+            case .imIn: return String(localized: "I'm in")
+            case .maybe: return String(localized: "Maybe")
+            case .busy: return String(localized: "Busy")
             }
         }
 
@@ -87,7 +87,7 @@ public struct AppNotification: Identifiable, Codable {
               let date = Self.date(from: targetDateString) else {
             return nil
         }
-        return Self.weekdayFormatter.string(from: date)
+        return date.formatted(.dateTime.weekday(.wide))
     }
 
     /// UTC `yyyy-MM-dd` — same day key as availability Firestore paths (`DateFormatter.yyyyMMdd`).
@@ -99,9 +99,4 @@ public struct AppNotification: Identifiable, Codable {
         DateFormatter.yyyyMMdd.date(from: dateString)
     }
 
-    private static let weekdayFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "EEEE"
-        return f
-    }()
 }

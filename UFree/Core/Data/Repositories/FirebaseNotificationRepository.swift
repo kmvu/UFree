@@ -34,7 +34,7 @@ public class FirebaseNotificationRepository: NotificationRepository {
                 .addSnapshotListener { snapshot, error in
                     if let error = error {
                         #if DEBUG
-                        print("Error listening to notifications: \(error)")
+                        UFreeLog.debug("Error listening to notifications: \(error)")
                         #endif
                         return
                     }

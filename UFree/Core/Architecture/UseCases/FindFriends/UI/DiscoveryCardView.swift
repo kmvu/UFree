@@ -66,7 +66,7 @@ struct DiscoveryCardView: View {
             } else {
                 VStack(spacing: 12) {
                     Image(systemName: "camera.fill")
-                        .font(.system(size: 40))
+                        .font(.ufree(size: 40))
                         .foregroundStyle(.secondary)
                     Text("Camera scanning isn’t available on this device.")
                         .font(.subheadline)

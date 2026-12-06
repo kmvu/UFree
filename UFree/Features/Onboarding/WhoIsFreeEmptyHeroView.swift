@@ -9,6 +9,7 @@ import SwiftUI
 
 struct WhoIsFreeEmptyHeroView: View {
     let onInvite: () -> Void
+    var onPreviewSample: (() -> Void)? = nil
 
     var body: some View {
         VStack(spacing: 28) {
@@ -24,7 +25,7 @@ struct WhoIsFreeEmptyHeroView: View {
                     .frame(width: 112, height: 112)
 
                 Image(systemName: "person.2.wave.2.fill")
-                    .font(.system(size: 46, weight: .bold))
+                    .font(.ufree(size: 46, weight: .bold))
                     .foregroundStyle(Color.accentColor)
                     .symbolEffect(.bounce, options: .repeating)
             }
@@ -50,11 +51,19 @@ struct WhoIsFreeEmptyHeroView: View {
                 HStack(spacing: 10) {
                     Text("Invite a friend")
                     Image(systemName: "arrow.right")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.ufree(size: 14, weight: .bold))
                 }
                 .frame(maxWidth: .infinity)
             }
             .ufreePrimaryButton()
+
+            if let onPreviewSample {
+                Button("Preview a sample friend") {
+                    onPreviewSample()
+                }
+                .font(.subheadline.weight(.semibold))
+                .accessibilityIdentifier("whosFree.samplePreview")
+            }
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 20)

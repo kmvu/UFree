@@ -38,6 +38,8 @@ Complete before recruiting TestFlight pairs:
 
 Validation of the flow itself happens in [Before recruiting people](#before-recruiting-people) below.
 
+Public App Store submission, after the pilot decision rule is met, follows [the submission checklist](SUBMISSION_CHECKLIST.md). Push notifications stay behind [the Phase 7 gate](PHASE7_PUSH_GATE.md).
+
 ## Release commands
 
 Run commands from the repository root. Use `bundle exec` so the checked-in Fastlane version is used.

@@ -200,6 +200,7 @@ struct MainAppView: View {
                 tabBarLayout
             }
         }
+        .background { keyboardShortcutCatcher }
         .sheet(isPresented: $rootViewModel.showPairOnboardingSheet) {
             PairOnboardingChecklistView(
                 hasInvited: !friendsViewModel.friends.isEmpty,
@@ -447,6 +448,28 @@ struct MainAppView: View {
         }
     }
 
+    /// Hidden buttons so an iPad keyboard can switch sections and refresh without a menu bar.
+    private var keyboardShortcutCatcher: some View {
+        Group {
+            Button("Schedule") { rootViewModel.activeTab = .schedule }
+                .keyboardShortcut("1", modifiers: .command)
+            Button("Who's Free?") { rootViewModel.activeTab = .feed }
+                .keyboardShortcut("2", modifiers: .command)
+            Button("Add Friends") { rootViewModel.activeTab = .friends }
+                .keyboardShortcut("3", modifiers: .command)
+            Button("Refresh") {
+                Task {
+                    await friendsViewModel.refreshFriends()
+                    await friendsScheduleViewModel.loadFriendsSchedules(showLoading: false)
+                }
+            }
+            .keyboardShortcut("r", modifiers: .command)
+        }
+        .opacity(0)
+        .frame(width: 0, height: 0)
+        .accessibilityHidden(true)
+    }
+
     private func refreshWeekendReminders() {
         LocalNotificationScheduler.shared.refresh(friendCount: friendsViewModel.friends.count)
     }
@@ -515,12 +538,15 @@ struct MainAppView: View {
                 NavigationLink(value: RootViewModel.Tab.schedule) {
                     Label("Schedule", systemImage: "calendar")
                 }
+                .accessibilityIdentifier("tab.schedule")
                 NavigationLink(value: RootViewModel.Tab.feed) {
                     Label("Who's Free?", systemImage: "person.2.fill")
                 }
+                .accessibilityIdentifier("tab.whosFree")
                 NavigationLink(value: RootViewModel.Tab.friends) {
                     Label("Add Friends", systemImage: "person.badge.plus")
                 }
+                .accessibilityIdentifier("tab.friends")
             }
             .navigationTitle("UFree")
         } detail: {
@@ -569,7 +595,7 @@ struct MainAppView: View {
             
         case .unknown:
             #if DEBUG
-            print("Unknown deep link route")
+            UFreeLog.debug("Unknown deep link route")
             #endif
         }
     }
@@ -647,7 +673,7 @@ struct ProfileResolutionView: View {
                 Circle().fill(Color.blue.opacity(0.1)).frame(width: 80, height: 80)
                     .overlay {
                         Text(String(user.displayName.prefix(1)))
-                            .font(.system(size: 40, weight: .bold))
+                            .font(.ufree(size: 40, weight: .bold))
                             .foregroundColor(.blue)
                     }
                 
@@ -664,7 +690,7 @@ struct ProfileResolutionView: View {
                 .accessibilityIdentifier("deepLink.sendRequest")
             } else {
                 Image(systemName: "person.fill.questionmark")
-                    .font(.system(size: 40))
+                    .font(.ufree(size: 40))
                     .foregroundColor(.gray)
                 
                 Text(errorMessage ?? "User not found").font(.headline)

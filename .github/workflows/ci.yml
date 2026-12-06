@@ -136,6 +136,46 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  ipad-layout:
+    name: iPad Layout
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: ${{ env.XCODE_VERSION }}
+
+      - name: Restore GoogleService-Info.plist
+        run: |
+          if [ -z "${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}" ]; then
+            echo "::error::Missing GOOGLE_SERVICE_INFO_PLIST secret"
+            exit 1
+          fi
+          echo "${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}" | base64 --decode > ./GoogleService-Info.plist
+
+      - name: Run iPad layout UI tests
+        run: |
+          DEVICE=$(xcrun simctl list devices available | grep "iPad Pro 13-inch" | head -1 | sed -E 's/.*\(([A-F0-9-]+)\).*/\1/')
+          test -n "$DEVICE"
+          xcodebuild test \
+            -project UFree.xcodeproj \
+            -scheme UFreeUITests \
+            -destination "platform=iOS Simulator,id=$DEVICE" \
+            -only-testing:UFreeUITests/BVTLayoutUITests \
+            -derivedDataPath ./fastlane/builds/DerivedDataUIPad \
+            -clonedSourcePackagesDirPath ./fastlane/spm_cache \
+            -skipPackagePluginValidation \
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGN_STYLE=Automatic \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            ENTITLEMENTS_ALLOWED=NO \
+            PROVISIONING_PROFILE_SPECIFIER= \
+            ONLY_ACTIVE_ARCH=YES
+        env:
+          FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: 120
+
   ui-emulator-gate:
     name: UI emulator gate
     runs-on: ubuntu-latest

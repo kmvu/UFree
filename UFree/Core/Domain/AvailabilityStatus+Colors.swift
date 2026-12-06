@@ -12,21 +12,33 @@ extension AvailabilityStatus {
     var displayColor: Color {
         switch self {
         case .free:
-            return Color(hex: "6dd69c")
+            return Color("StatusFree")
         case .busy:
-            return .gray
+            return Color("StatusBusy")
         case .morningOnly:
-            return .yellow
+            return Color("StatusMorning")
         case .afternoonOnly:
-            return .orange
+            return Color("StatusAfternoon")
         case .eveningOnly:
-            return .purple
+            return Color("StatusEvening")
         case .unknown:
-            return Color(red: 0.7, green: 0.7, blue: 0.7) // Light gray for unknown
+            return Color("StatusUnknown")
         case .mixed:
             // For mixed days, we use the free color (green) because it indicates 
             // there is at least some availability.
-            return Color(hex: "6dd69c")
+            return Color("StatusFree")
+        }
+    }
+
+    /// Drawn next to the colour so status stays clear with Differentiate Without Colour.
+    var statusSymbol: String {
+        switch self {
+        case .free, .mixed: return "checkmark"
+        case .busy: return "cup.and.saucer.fill"
+        case .morningOnly: return "sunrise.fill"
+        case .afternoonOnly: return "sun.max.fill"
+        case .eveningOnly: return "moon.fill"
+        case .unknown: return "questionmark"
         }
     }
 }

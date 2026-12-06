@@ -41,7 +41,7 @@ struct DayStatusCardView: View {
 
             // Status Text
             Text(day.status == .mixed ? (day.earliestFreeBlockInfo ?? day.status.displayName) : day.status.displayName)
-                .font(.system(size: 10, weight: .black))
+                .font(.ufree(size: 10, weight: .black))
                 .foregroundColor(isSelected ? .white.opacity(0.9) : color)
                 .textCase(.uppercase)
                 .multilineTextAlignment(.center) // Ensure alignment for line breaks

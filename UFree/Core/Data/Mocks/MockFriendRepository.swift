@@ -80,8 +80,20 @@ public final class MockFriendRepository: FriendRepositoryProtocol {
         )
     }
     
+    public private(set) var blockedUserIds: [String] = []
+    public private(set) var reports: [(userId: String, reason: String)] = []
+
     public func removeFriend(userId: String) async throws {
         myFriends.removeAll { $0.id == userId }
+    }
+
+    public func blockUser(userId: String) async throws {
+        blockedUserIds.append(userId)
+        try await removeFriend(userId: userId)
+    }
+
+    public func reportUser(userId: String, reason: String) async throws {
+        reports.append((userId, reason))
     }
     
     public func sendFriendRequest(to user: UserProfile) async throws {
