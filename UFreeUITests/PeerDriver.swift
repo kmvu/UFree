@@ -54,10 +54,12 @@ struct PeerDriver {
     }
 
     func resetEmulatorData() async throws {
-        try await delete(
+        // The clear DELETE returns 499 while a previous test's snapshot listen is still
+        // closing. Retry instead of failing the next test on that race.
+        try await deleteWithRetry(
             url: URL(string: "\(firestoreHost)/emulator/v1/projects/\(projectId)/databases/(default)/documents")!
         )
-        try await delete(
+        try await deleteWithRetry(
             url: URL(string: "\(authHost)/emulator/v1/projects/\(projectId)/accounts")!
         )
     }
@@ -465,6 +467,20 @@ struct PeerDriver {
             throw PeerDriverError.unexpectedResponse("missing \(name) on \(path)")
         }
         return value
+    }
+
+    private func deleteWithRetry(url: URL, attempts: Int = 5) async throws {
+        var lastError: Error?
+        for attempt in 1...attempts {
+            do {
+                try await delete(url: url)
+                return
+            } catch {
+                lastError = error
+                try? await Task.sleep(nanoseconds: UInt64(attempt) * 300_000_000)
+            }
+        }
+        throw lastError ?? PeerDriverError.http(-1, "DELETE \(url.lastPathComponent)")
     }
 
     private func delete(url: URL) async throws {

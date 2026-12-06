@@ -91,6 +91,16 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertTrue(friendRepository.savedProfiles.isEmpty)
     }
 
+    func test_saveProfile_overlongDisplayName_setsLengthErrorWithoutSaving() async {
+        sut.displayName = String(repeating: "a", count: 41)
+
+        await sut.saveProfile()
+
+        XCTAssertEqual(sut.errorMessage, DisplayNamePolicy.invalidMessage)
+        XCTAssertFalse(sut.isSaveSuccessful)
+        XCTAssertTrue(friendRepository.savedProfiles.isEmpty)
+    }
+
     func test_saveProfile_whileAlreadyProcessing_isIgnored() async {
         sut.displayName = "Alice"
         sut.isProcessing = true

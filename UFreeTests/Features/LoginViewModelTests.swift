@@ -62,6 +62,17 @@ final class LoginViewModelTests: XCTestCase {
         XCTAssertEqual(sut.errorMessage, "Please enter your name to start.")
     }
 
+    func test_loginTapped_overlongName_showsLengthErrorWithoutSigningIn() async {
+        sut.name = String(repeating: "a", count: 41)
+
+        await sut.loginTapped()
+
+        XCTAssertTrue(sut.showError)
+        XCTAssertEqual(sut.errorMessage, DisplayNamePolicy.invalidMessage)
+        XCTAssertEqual(authRepository.signInWithAppleCallCount, 0)
+        XCTAssertTrue(friendRepository.savedProfiles.isEmpty)
+    }
+
     func test_loginTapped_emptyPhone_stillAllowsSignIn() async {
         sut.name = "Alice"
         sut.phoneNumber = ""

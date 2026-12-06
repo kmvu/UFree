@@ -39,7 +39,10 @@ final class LoginViewModel: ObservableObject {
     /// Production path: Sign in with Apple (links an anonymous session when present).
     func loginTapped() async {
         guard let normalized = DisplayNamePolicy.normalized(name) else {
-            errorMessage = DisplayNamePolicy.invalidMessage
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            errorMessage = trimmed.isEmpty
+                ? "Please enter your name to start."
+                : DisplayNamePolicy.invalidMessage
             showError = true
             return
         }

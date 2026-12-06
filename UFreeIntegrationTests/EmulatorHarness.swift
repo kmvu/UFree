@@ -39,9 +39,13 @@ enum EmulatorHarness {
             try Auth.auth().signOut()
         }
 
-        // Pause SDK traffic so the emulator clear endpoint is not blocked by open streams.
+        // An open snapshot listen makes the emulator's document-clear DELETE sit until
+        // the HTTP timeout. Terminate the client first so those watches drop, then clear.
+        // `terminate` removes this instance from the registry; the next `Firestore.firestore()`
+        // is a new client.
         let db = Firestore.firestore()
         try? await db.disableNetwork()
+        await terminateFirestore(db)
 
         let projectId = FirebaseApp.app()?.options.projectID ?? "ufree-313a2"
         let firestoreClear = URL(
@@ -51,15 +55,16 @@ enum EmulatorHarness {
             string: "http://127.0.0.1:9099/emulator/v1/projects/\(projectId)/accounts"
         )!
 
-        do {
-            try await clearHTTPWithRetry(url: firestoreClear, firestore: db)
-            try await clearHTTPWithRetry(url: authClear, firestore: nil)
-        } catch {
-            try? await Firestore.firestore().enableNetwork()
-            throw error
-        }
+        try await clearHTTPWithRetry(url: firestoreClear, firestore: nil)
+        try await clearHTTPWithRetry(url: authClear, firestore: nil)
+    }
 
-        try await Firestore.firestore().enableNetwork()
+    private static func terminateFirestore(_ db: Firestore) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            db.terminate { _ in
+                continuation.resume()
+            }
+        }
     }
 
     /// Create (or sign in) an email/password user on the Auth emulator and set displayName.

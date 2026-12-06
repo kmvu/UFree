@@ -57,7 +57,10 @@ final class SettingsViewModel: ObservableObject {
         guard !isProcessing else { return }
         
         guard let normalized = DisplayNamePolicy.normalized(displayName) else {
-            errorMessage = DisplayNamePolicy.invalidMessage
+            let trimmed = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+            errorMessage = trimmed.isEmpty
+                ? "Please enter a display name"
+                : DisplayNamePolicy.invalidMessage
             HapticManager.warning()
             return
         }
