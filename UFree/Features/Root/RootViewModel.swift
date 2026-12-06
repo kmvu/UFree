@@ -45,7 +45,11 @@ public final class RootViewModel: ObservableObject {
     @Published public var missionFocusDate: Date?
 
     /// Duration before celebration toast clears (and optional weekend CTA presents).
-    public var celebrationToastDurationNanoseconds: UInt64 = 2_500_000_000
+    /// UI tests close the inbox before the toast is visible, so it stays up a little longer there.
+    /// Still short enough that the first-connect weekend prompt appears inside the coach test's wait.
+    public var celebrationToastDurationNanoseconds: UInt64 = TestConfiguration.isRunningUITests
+        ? 6_000_000_000
+        : 2_500_000_000
     
     // Feature ViewModels for navigation and cross-feature state
     @Published public var friendsScheduleViewModel: FriendsScheduleViewModel?

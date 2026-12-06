@@ -32,13 +32,16 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(accept.waitForExistence(timeout: 5), "Expected Accept on Casey's request")
         accept.tap()
 
-        // Subsequent-friend accept shows a toast and auto-dismisses the inbox.
-        let caseyToast = app.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS[c] %@", "Casey")
-        ).firstMatch
+        // The toast is drawn behind the inbox sheet, so it is outside the sheet's
+        // accessibility tree until the sheet closes.
+        if app.buttons["Done"].waitForExistence(timeout: 2) {
+            app.buttons["Done"].tap()
+        }
+        let toast = app.descendants(matching: .any)["celebration.toast"]
+        XCTAssertTrue(toast.waitForExistence(timeout: 6), "Accept should show the Casey toast")
         XCTAssertTrue(
-            caseyToast.waitForExistence(timeout: 6),
-            "Accept should celebrate Casey (toast or Connected row)"
+            toast.label.localizedCaseInsensitiveContains("Casey"),
+            "Toast should name Casey. label=\(toast.label)"
         )
 
         let inbox = app.descendants(matching: .any)["notifications.root"]

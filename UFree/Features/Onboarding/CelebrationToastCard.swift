@@ -25,6 +25,8 @@ struct CelebrationToastCard: View {
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
         .ufreeGlass(cornerRadius: UFreeRadius.panel)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(message)
         .accessibilityIdentifier("celebration.toast")
         .accessibilityAddTraits(.isStaticText)
     }
